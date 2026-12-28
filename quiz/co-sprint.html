@@ -1,0 +1,1012 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN" data-inspector-id="html:24746973:0">
+<head data-inspector-id="html:24746973:1"><script id="ccm-html-header-ssr-bootstrap">(function parentBootstrap(material, options) {
+  if (window.__CCM_HEADER_SSR__ || document.getElementById('miaoda-html-comment')) {
+    return;
+  }
+  const mobile = /\b(Android|iOS|iPadOS|iPhone|iPad|iPod|HarmonyOS|Mobile)\b/i.test(navigator.userAgent) ||
+    (navigator.maxTouchPoints > 1 && /Macintosh/i.test(navigator.userAgent));
+  const frame = document.createElement('iframe');
+  frame.id = 'miaoda-html-comment';
+  frame.title = '评论';
+  frame.allow = 'clipboard-write; clipboard-read';
+  frame.referrerPolicy = 'no-referrer';
+  frame.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;background:transparent;z-index:2147482000;clip-path:inset(100%);color-scheme:light';
+  // Appended without moving or rewriting any user nodes, even before body.
+  frame.src = options.src;
+  document.documentElement.appendChild(frame);
+  if (mobile) {
+    return;
+  }
+  const page = document.documentElement;
+  const originalPadding = page.style.getPropertyValue('padding-top');
+  const originalPriority = page.style.getPropertyPriority('padding-top');
+  const originalBoxSizing = page.style.getPropertyValue('box-sizing');
+  const originalBoxSizingPriority = page.style.getPropertyPriority('box-sizing');
+  let nativePadding = getComputedStyle(page).paddingTop;
+  const COLLAPSED_STORAGE_KEY = 'ccm.html-header.collapsed.v1';
+  function readSavedCollapsed() {
+    try {
+      const saved = window.localStorage && window.localStorage.getItem(COLLAPSED_STORAGE_KEY);
+      return saved === '1' ? true : saved === '0' ? false : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+  function writeSavedCollapsed(value) {
+    try {
+      if (window.localStorage) {
+        window.localStorage.setItem(COLLAPSED_STORAGE_KEY, value ? '1' : '0');
+      }
+    } catch {
+      /* Ignore storage access errors in restricted browsing modes. */
+    }
+  }
+  const defaultCollapsed = options.collapsed !== false;
+  const savedCollapsed = defaultCollapsed ? undefined : readSavedCollapsed();
+  let collapsed = savedCollapsed !== undefined ? savedCollapsed : defaultCollapsed;
+  let touched = savedCollapsed !== undefined;
+  let userTouched = false;
+  let active = true;
+  let transferred = false;
+  const host = document.createElement('div');
+  host.id = 'ccm-html-header-ssr';
+  host.setAttribute('data-miaoda-overlay', '');
+  host.style.cssText = 'all:initial;position:fixed;inset:0;z-index:2147482100;pointer-events:none';
+  const shadow = host.attachShadow({ mode: 'open' });
+  const style = document.createElement('style');
+  style.textContent = ':host{all:initial}*{box-sizing:border-box}' + material.css;
+  shadow.appendChild(style);
+  const template = document.createElement('template');
+  template.innerHTML = material.markup;
+  shadow.appendChild(template.content.cloneNode(true));
+  const root = shadow.querySelector('.ccm-header-shell');
+  const header = shadow.querySelector('.ccm-header');
+  const restore = shadow.querySelector('[data-header-restore]');
+  const surface = options.surface === 'feishu' || options.surface === 'doubao'
+    ? options.surface
+    : location.hostname.toLowerCase().endsWith('.feishu.link') ? 'feishu' : 'doubao';
+  root.setAttribute('data-surface', surface);
+  let initialTheme = (page.getAttribute('data-theme') || '').toLowerCase();
+  if (initialTheme !== 'dark' && initialTheme !== 'light') {
+    try {
+      const prefKey = `ccm.html-header.presentation.v1:${location.origin}${location.pathname}`;
+      const savedPref = window.sessionStorage && window.sessionStorage.getItem(prefKey);
+      const parsedPref = savedPref && savedPref.length <= 1024 ? JSON.parse(savedPref) : null;
+      if (parsedPref && parsedPref.version === 1 && (parsedPref.mode === 'dark' || parsedPref.mode === 'light')) {
+        initialTheme = parsedPref.mode;
+      }
+    } catch {
+      /* Ignore storage access errors in restricted browsing modes. */
+    }
+  }
+  if (initialTheme === 'dark' || initialTheme === 'light') {
+    root.setAttribute('data-theme', initialTheme);
+  }
+  const chinese = navigator.language.toLowerCase().startsWith('zh');
+  const t = key => material.wording[key][chinese ? 0 : 1];
+  shadow.querySelector('.ccm-header-title').textContent = options.title || t('webpage');
+  restore.setAttribute('aria-label', t('restore'));
+  const brand = shadow.querySelector('.ccm-header-watermark-brand');
+  if (chinese) {
+    const image = document.createElement('img');
+    image.src = material.watermarkImage;
+    image.alt = t('watermark');
+    brand.appendChild(image);
+  } else {
+    brand.textContent = t('watermark');
+  }
+  function restoreProperty(name, value, priority) {
+    if (value) {
+      page.style.setProperty(name, value, priority);
+    } else {
+      page.style.removeProperty(name);
+    }
+  }
+  function reserve() {
+    if (transferred) {
+      return;
+    }
+    if (collapsed) {
+      restoreProperty('padding-top', originalPadding, originalPriority);
+      restoreProperty('box-sizing', originalBoxSizing, originalBoxSizingPriority);
+    } else {
+      page.style.setProperty('padding-top', `calc(${nativePadding} + 64px)`, 'important');
+      page.style.setProperty('box-sizing', 'border-box', 'important');
+    }
+  }
+  function publishState() {
+    frame.contentWindow?.postMessage(
+      {
+        type: 'ccm-header-state',
+        version: 1,
+        collapsed,
+        touched,
+        persisted: !userTouched && touched,
+        userAction: userTouched,
+      },
+      options.origin,
+    );
+  }
+  function setCollapsed(value, userAction) {
+    if (!active) {
+      return;
+    }
+    collapsed = value;
+    if (userAction) {
+      touched = true;
+      userTouched = true;
+      if (!defaultCollapsed) {
+        writeSavedCollapsed(collapsed);
+      }
+      root.toggleAttribute('data-header-no-transition', false);
+    }
+    root.toggleAttribute('data-header-collapsed', collapsed);
+    header.hidden = collapsed;
+    restore.hidden = !collapsed;
+    reserve();
+    publishState();
+  }
+  function onEscape(event) {
+    if (event.key === 'Escape' && !event.defaultPrevented && collapsed) {
+      setCollapsed(false, true);
+    }
+  }
+  function onMessage(event) {
+    if (event.source !== frame.contentWindow || event.origin !== options.origin) {
+      return;
+    }
+    if (event.data?.type === 'ccm-header-ready' && event.data.version === 1) {
+      publishState();
+    }
+    if (event.data?.channel === 'ccm-comment-bootstrap' && event.data.type === 'error') {
+      release(false);
+    }
+  }
+  function captureNative() {
+    if (!active) {
+      return;
+    }
+    // Author CSS and the parsed html inline style are now present. Remove our
+    // own override only within this task, so no intermediate frame is painted.
+    restoreProperty('padding-top', originalPadding, originalPriority);
+    nativePadding = getComputedStyle(page).paddingTop;
+    reserve();
+  }
+  function stop() {
+    active = false;
+    clearTimeout(timer);
+    document.removeEventListener('keydown', onEscape);
+    document.removeEventListener('DOMContentLoaded', captureNative);
+    window.removeEventListener('message', onMessage);
+    host.remove();
+    if (window.__CCM_HEADER_SSR__ === coordinator) {
+      delete window.__CCM_HEADER_SSR__;
+    }
+  }
+  function release(transfer) {
+    const state = { version: 1, collapsed, touched, height: collapsed ? 0 : 64,
+      originalPadding, originalPriority, nativePadding, originalBoxSizing, originalBoxSizingPriority,
+      title: options.title || t('webpage') };
+    if (active) {
+      if (transfer) {
+        transferred = true;
+        root.toggleAttribute('data-header-handing-off', true);
+        document.removeEventListener('DOMContentLoaded', captureNative);
+      } else {
+        stop();
+        restoreProperty('padding-top', originalPadding, originalPriority);
+        restoreProperty('box-sizing', originalBoxSizing, originalBoxSizingPriority);
+      }
+    }
+    return state;
+  }
+  const coordinator = {
+    version: 1,
+    getState: () => ({ active, transferred, collapsed, touched, userAction: userTouched, height: collapsed ? 0 : 64 }),
+    takeOver: () => release(true),
+    completeTakeOver: () => {
+      if (active) {
+        stop();
+      }
+    },
+    release: () => release(false),
+  };
+  window.__CCM_HEADER_SSR__ = coordinator;
+  restore.addEventListener('click', () => setCollapsed(false, true));
+  document.addEventListener('keydown', onEscape);
+  document.addEventListener('DOMContentLoaded', captureNative, { once: true });
+  window.addEventListener('message', onMessage);
+  root.toggleAttribute('data-header-no-transition', true);
+  document.documentElement.appendChild(host);
+  setCollapsed(collapsed, false);
+  if (typeof requestAnimationFrame === 'function') {
+    requestAnimationFrame(() => {
+      if (active) {
+        root.toggleAttribute('data-header-no-transition', false);
+      }
+    });
+  }
+  const timer = window.setTimeout(() => release(false), 30000);
+  performance.mark('ccm-html-header-ssr-visible');
+})({"version":1,"sources":["src/header/ssr-style.css","src/header/restore-icon.ts","src/header/i18n.ts","src/header/watermark.ts"],"sourceHash":"37d2463a4f486e5c6d606affb8e881ae847dcfc333c150634f5258044a0034e7","css":"/* Public first-frame Header skeleton, restore control, and watermark styles. */\n.ccm-header-shell {\n  --ccm-header-bg: #fff;\n  --ccm-header-text: #1f2329;\n  --ccm-header-subtext: #646a73;\n  --ccm-header-icon: #8f959e;\n  --ccm-header-border: #dee0e3;\n  --ccm-header-hover: rgba(31, 35, 41, 8%);\n  --ccm-header-shadow: 0 4px 8px -8px rgba(31, 35, 41, 6%), 0 6px 12px rgba(31, 35, 41, 4%),\n    0 8px 24px 8px rgba(31, 35, 41, 4%);\n\n  position: fixed;\n  z-index: 100;\n  inset: 0;\n  pointer-events: none;\n  font: 14px/1.5 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;\n  color: var(--ccm-header-text);\n}\n\n@media (prefers-color-scheme: dark) {\n  .ccm-header-shell {\n    --ccm-header-bg: #1a1a1a;\n    --ccm-header-text: #ebebeb;\n    --ccm-header-subtext: #a6a6a6;\n    --ccm-header-icon: #ebebeb;\n    --ccm-header-border: rgba(235, 235, 235, 15%);\n    --ccm-header-hover: rgba(235, 235, 235, 8%);\n  }\n}\n\n.ccm-header-shell [hidden] {\n  display: none !important;\n}\n\n.ccm-header-shell button {\n  font: inherit;\n  color: inherit;\n  cursor: pointer;\n  border: 0;\n  background: none;\n  box-sizing: border-box;\n}\n\n.ccm-header-shell button:focus-visible {\n  outline: 2px solid #1456f0;\n  outline-offset: 2px;\n}\n\n.ccm-header-shell svg {\n  width: 18px;\n  height: 18px;\n  fill: none;\n  stroke: currentcolor;\n  stroke-width: 1.7;\n  stroke-linecap: round;\n  stroke-linejoin: round;\n}\n\n.ccm-header {\n  height: 64px;\n  box-sizing: border-box;\n  border-bottom: 0.5px solid var(--ccm-header-border);\n  background: var(--ccm-header-bg);\n  pointer-events: auto;\n  transform: translateY(0);\n  opacity: 1;\n  visibility: visible;\n  transition:\n    transform 240ms cubic-bezier(0.4, 0, 0.2, 1),\n    visibility 0s linear 0s;\n}\n\n.ccm-header-shell[data-header-collapsed] .ccm-header,\n.ccm-header-shell .ccm-header[hidden] {\n  display: block !important;\n  transform: translateY(-100%);\n  opacity: 1;\n  visibility: hidden;\n  pointer-events: none;\n  transition:\n    transform 240ms cubic-bezier(0.4, 0, 0.2, 1),\n    visibility 0s linear 240ms;\n}\n\n.ccm-header-shell[data-header-ssr][data-header-collapsed] .ccm-header,\n.ccm-header-shell[data-header-ssr] .ccm-header[hidden] {\n  display: grid !important;\n}\n\n.ccm-header-shell[data-header-no-transition] .ccm-header {\n  transition: none !important;\n}\n\n.ccm-header-shell:not([data-header-collapsed]) ~ #ccm-comment-root {\n  top: 64px;\n  height: calc(100% - 64px);\n}\n\n.ccm-header-shell[data-header-collapsed] ~ #ccm-comment-root {\n  top: 0;\n  height: 100%;\n}\n\n.ccm-header-main {\n  height: 40px;\n  display: flex;\n  align-items: center;\n  gap: 12px;\n  padding: 4px 20px 0;\n  box-sizing: border-box;\n}\n\n.ccm-header-title-group {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  min-width: 0;\n  flex: 1;\n}\n\n.ccm-header-title {\n  overflow: hidden;\n  white-space: nowrap;\n  text-overflow: ellipsis;\n  font-weight: 500;\n}\n\n.ccm-header-actions {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  flex-shrink: 0;\n}\n\n.ccm-header-icon-button {\n  width: 32px;\n  height: 32px;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  padding: 0;\n  border-radius: 6px;\n}\n\n.ccm-header-icon-button svg {\n  fill: currentcolor;\n  stroke: none;\n}\n\n.ccm-header-icon-button:hover {\n  background: var(--ccm-header-hover);\n}\n\n.ccm-header-details {\n  padding: 0 20px;\n  height: 23px;\n  display: flex;\n  align-items: center;\n  gap: 12px;\n  font-size: 12px;\n  color: var(--ccm-header-subtext);\n}\n\n.ccm-header-restore {\n  position: fixed;\n  top: 0;\n  left: 50%;\n  transform: translateX(-50%);\n  width: 50px;\n  height: 20px;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  border-radius: 0 0 8px 8px;\n  background: var(--ccm-header-bg) !important;\n  color: var(--ccm-header-icon);\n  border: 0.5px solid var(--ccm-header-border) !important;\n  border-top: 0 !important;\n  box-shadow: var(--ccm-header-shadow);\n  pointer-events: auto;\n}\n\n.ccm-header-restore svg {\n  width: 12px;\n  height: 12px;\n  fill: currentcolor;\n  stroke: none;\n}\n\n.ccm-header-watermark {\n  position: fixed;\n  bottom: 20px;\n  right: 20px;\n  height: 24px;\n  border-radius: 6px;\n  display: flex;\n  align-items: center;\n  background: rgba(77, 77, 77, 70%);\n  color: #fff;\n  pointer-events: auto;\n  box-shadow: none;\n}\n\n.ccm-header-watermark-brand {\n  display: flex;\n  align-items: center;\n  padding: 0 8px;\n  height: 24px;\n  color: #fff;\n  white-space: nowrap;\n  font-size: 12px !important;\n  font-weight: 400;\n  line-height: 12px;\n}\n\n.ccm-header-watermark-brand img {\n  display: block;\n  width: auto;\n  height: 12px;\n  max-width: none;\n}\n\n.ccm-header-shell[data-header-ssr] {\n  --ccm-header-sk-base: rgba(31, 35, 41, 7%);\n  --ccm-header-sk-highlight: rgba(31, 35, 41, 13%);\n}\n\n@media (prefers-color-scheme: dark) {\n  .ccm-header-shell[data-header-ssr] {\n    --ccm-header-sk-base: rgba(235, 235, 235, 9%);\n    --ccm-header-sk-highlight: rgba(235, 235, 235, 16%);\n  }\n}\n\n.ccm-header-shell[data-header-ssr][data-theme='dark'] {\n  --ccm-header-bg: #1a1a1a;\n  --ccm-header-text: #ebebeb;\n  --ccm-header-subtext: #a6a6a6;\n  --ccm-header-icon: #ebebeb;\n  --ccm-header-border: rgba(235, 235, 235, 15%);\n  --ccm-header-hover: rgba(235, 235, 235, 8%);\n  --ccm-header-sk-base: rgba(235, 235, 235, 9%);\n  --ccm-header-sk-highlight: rgba(235, 235, 235, 16%);\n}\n\n.ccm-header-shell[data-header-ssr][data-theme='light'] {\n  --ccm-header-bg: #fff;\n  --ccm-header-text: #1f2329;\n  --ccm-header-subtext: #646a73;\n  --ccm-header-icon: #8f959e;\n  --ccm-header-border: #dee0e3;\n  --ccm-header-hover: rgba(31, 35, 41, 8%);\n  --ccm-header-sk-base: rgba(31, 35, 41, 7%);\n  --ccm-header-sk-highlight: rgba(31, 35, 41, 13%);\n}\n\n.ccm-header-shell[data-header-handing-off],\n.ccm-header-shell[data-header-handing-off] * {\n  pointer-events: none !important;\n}\n\n@keyframes ccm-header-sk-shimmer {\n  0% {\n    background-position: 100% 0;\n  }\n\n  100% {\n    background-position: -100% 0;\n  }\n}\n\n.ccm-header-shell[data-header-ssr] .ccm-header {\n  display: grid;\n  grid-template-columns: minmax(0, 1fr) auto;\n  grid-template-rows: 26px 18px;\n  align-items: center;\n  gap: 4px 12px;\n  padding: 8px 20px;\n}\n\n.ccm-header-shell[data-header-ssr][data-surface='feishu'] .ccm-header {\n  grid-template-columns: auto minmax(0, 1fr) auto;\n}\n\n.ccm-header-shell[data-header-ssr] .ccm-header-main {\n  display: contents;\n}\n\n.ccm-header-shell[data-header-ssr] .ccm-header-skeleton-home {\n  display: none;\n  align-items: center;\n  gap: 12px;\n  grid-column: 1;\n  grid-row: 1 / 3;\n  align-self: center;\n}\n\n.ccm-header-shell[data-header-ssr][data-surface='feishu'] .ccm-header-skeleton-home {\n  display: flex;\n}\n\n.ccm-header-shell[data-header-ssr] .ccm-header-title-group {\n  grid-column: 1;\n  grid-row: 1;\n  overflow: hidden;\n}\n\n.ccm-header-shell[data-header-ssr][data-surface='feishu'] .ccm-header-title-group {\n  grid-column: 2;\n}\n\n.ccm-header-shell[data-header-ssr] .ccm-header-title {\n  position: absolute;\n  width: 1px;\n  height: 1px;\n  padding: 0;\n  margin: -1px;\n  overflow: hidden;\n  clip: rect(0, 0, 0, 0);\n  white-space: nowrap;\n  border: 0;\n}\n\n.ccm-header-shell[data-header-ssr] .ccm-header-details {\n  grid-column: 1;\n  grid-row: 2;\n  height: auto;\n  padding: 0;\n  gap: 10px;\n  min-width: 0;\n  overflow: hidden;\n}\n\n.ccm-header-shell[data-header-ssr][data-surface='feishu'] .ccm-header-details {\n  grid-column: 2;\n}\n\n.ccm-header-shell[data-header-ssr] .ccm-header-actions {\n  grid-column: 2;\n  grid-row: 1 / 3;\n  align-self: center;\n}\n\n.ccm-header-shell[data-header-ssr][data-surface='feishu'] .ccm-header-actions {\n  grid-column: 3;\n}\n\n.ccm-header-shell[data-header-ssr] .ccm-header-icon-button {\n  width: 28px;\n  height: 28px;\n  color: var(--ccm-header-subtext);\n}\n\n.ccm-header-shell[data-header-ssr] .ccm-header-sk {\n  display: inline-block;\n  flex-shrink: 0;\n  border-radius: 4px;\n  background: linear-gradient(\n    90deg,\n    var(--ccm-header-sk-base) 25%,\n    var(--ccm-header-sk-highlight) 50%,\n    var(--ccm-header-sk-base) 75%\n  );\n  background-size: 200% 100%;\n  animation: ccm-header-sk-shimmer 1.4s ease-in-out infinite;\n}\n\n.ccm-header-shell[data-header-ssr] .ccm-header-sk-home {\n  width: 24px;\n  height: 24px;\n  border-radius: 6px;\n}\n\n.ccm-header-shell[data-header-ssr] .ccm-header-sk-tenant {\n  width: 60px;\n  height: 14px;\n}\n\n.ccm-header-shell[data-header-ssr] .ccm-header-sk-title {\n  width: 168px;\n  max-width: 36vw;\n  height: 16px;\n}\n\n.ccm-header-shell[data-header-ssr] .ccm-header-sk-mini {\n  width: 16px;\n  height: 16px;\n}\n\n.ccm-header-shell[data-header-ssr] .ccm-header-sk-meta-sm {\n  width: 54px;\n  height: 12px;\n}\n\n.ccm-header-shell[data-header-ssr] .ccm-header-sk-meta-md {\n  width: 112px;\n  height: 12px;\n}\n\n.ccm-header-shell[data-header-ssr] .ccm-header-sk-meta-lg {\n  width: 152px;\n  height: 12px;\n}\n\n.ccm-header-shell[data-header-ssr] .ccm-header-sk-divider {\n  display: inline-block;\n  flex-shrink: 0;\n  width: 1px;\n  height: 16px;\n  background: var(--ccm-header-border);\n}\n\n.ccm-header-shell[data-header-ssr] .ccm-header-sk-feishu-only {\n  display: none;\n}\n\n.ccm-header-shell[data-header-ssr][data-surface='feishu'] .ccm-header-sk-feishu-only {\n  display: inline-block;\n}\n\n@media (prefers-reduced-motion: reduce) {\n  .ccm-header,\n  .ccm-header-shell[data-header-collapsed] .ccm-header,\n  .ccm-header-shell .ccm-header[hidden],\n  .ccm-header-shell[data-header-ssr] .ccm-header-sk {\n    transition: none;\n    animation: none;\n  }\n}\n\n@media (max-width: 768px) {\n  .ccm-header-shell[data-header-ssr] .ccm-header {\n    padding: 8px 12px;\n  }\n\n  .ccm-header-shell[data-header-ssr] .ccm-header-sk-hide-compact {\n    display: none !important;\n  }\n}\n","markup":"\u003cdiv class=\"ccm-header-shell\" data-header-collapsed data-header-ssr>\u003cheader class=\"ccm-header\" aria-busy=\"true\">\u003cdiv class=\"ccm-header-main\">\u003cdiv class=\"ccm-header-skeleton-home\" aria-hidden=\"true\">\u003cspan class=\"ccm-header-sk ccm-header-sk-home\">\u003c/span>\u003cspan class=\"ccm-header-sk-divider\">\u003c/span>\u003c/div>\u003cdiv class=\"ccm-header-title-group\">\u003cspan class=\"ccm-header-title\">\u003c/span>\u003cspan class=\"ccm-header-sk ccm-header-sk-tenant\" aria-hidden=\"true\">\u003c/span>\u003cspan class=\"ccm-header-sk ccm-header-sk-title\" aria-hidden=\"true\">\u003c/span>\u003cspan class=\"ccm-header-sk ccm-header-sk-mini\" aria-hidden=\"true\">\u003c/span>\u003cspan class=\"ccm-header-sk ccm-header-sk-mini ccm-header-sk-feishu-only\" aria-hidden=\"true\">\u003c/span>\u003c/div>\u003cnav class=\"ccm-header-actions\">\u003c/nav>\u003c/div>\u003cdiv class=\"ccm-header-details\" aria-hidden=\"true\">\u003cspan class=\"ccm-header-sk ccm-header-sk-meta-sm\">\u003c/span>\u003cspan class=\"ccm-header-sk ccm-header-sk-meta-md\">\u003c/span>\u003cspan class=\"ccm-header-sk ccm-header-sk-meta-lg ccm-header-sk-hide-compact\">\u003c/span>\u003c/div>\u003c/header>\u003cbutton type=\"button\" class=\"ccm-header-restore\" data-header-restore>\u003csvg viewBox=\"0 0 24 24\" aria-hidden=\"true\">\u003cpath d=\"M2.293 7.707a1 1 0 0 1 1.414 0L12 16l8.293-8.293a1 1 0 1 1 1.414 1.414l-8.293 8.293a2 2 0 0 1-2.828 0L2.293 9.121a1 1 0 0 1 0-1.414Z\">\u003c/path>\u003c/svg>\u003c/button>\u003cdiv class=\"ccm-header-watermark\">\u003cspan class=\"ccm-header-watermark-brand\">\u003c/span>\u003c/div>\u003c/div>","wording":{"webpage":["网页","Webpage"],"fullScreen":["全屏","Full screen"],"restore":["显示工具栏","Show toolbar"],"watermark":["豆包 AI 生成","Generated by Doubao AI"]},"watermarkImage":"https://lf3-static.bytednsdoc.com/obj/eden-cn/LMfspH/ljhwZthlaukjlkulzlp/miaoda-ui/Doubao_watermark_aigc.svg"},{"src":"https://comment.doubao.link/iframe","origin":"https://comment.doubao.link","title":"计组冲刺","collapsed":true,"surface":"doubao"});</script><base href="/app/app_17mpnezqygg/"><script src="https://lf3-short.ibytedapm.com/slardar/fe/sdk-web/browser.cn.js" crossorigin="anonymous"></script><script>if(window.Slardar){Slardar("context.merge",{app_id:"app_17mpnezqygg",user_id:"",tenant_id:"3837410594",app_type:"9",arch_type:"4"});Slardar("init",{bid:"flow_web",env:"cn-release-production-samantha"});Slardar("start")}</script><script>(function(e,t){e.LogAnalyticsObject=t;if(!e[t]){function c(){c.q.push(arguments)}c.q=[];e[t]=c}e[t].l=+new Date})(window,"collectEvent");var s=document.createElement("script");s.src="https://lf3-cdn-tos.bytescm.com/obj/static/log-sdk/collect/5.1/collect.js";s.crossOrigin="anonymous";s.async=true;s.onerror=function(){console.warn("Failed to load Tea script")};document.head.appendChild(s)</script><script>window.appId="app_17mpnezqygg";window.userId="";window.tenantId="3837410594";window.csrfToken="";window.appEnv="runtime";window.__teaChannelDomain__="https://mcs-bd.feishu.cn";window.__miaodaCommentIframeOrigin__="https://comment.doubao.link";globalThis.CLIENT_BASE_PATH="/app/app_17mpnezqygg";globalThis.ENVIRONMENT="online"</script><script>"use strict";var MiaodaRuntime=(()=>{var Ne=Object.create;var M=Object.defineProperty;var Fe=Object.getOwnPropertyDescriptor;var He=Object.getOwnPropertyNames;var xe=Object.getPrototypeOf,Oe=Object.prototype.hasOwnProperty;var D=(t,e)=>()=>(e||t((e={exports:{}}).exports,e),e.exports),G=(t,e)=>{for(var o in e)M(t,o,{get:e[o],enumerable:!0})},Q=(t,e,o,h)=>{if(e&&typeof e=="object"||typeof e=="function")for(let l of He(e))!Oe.call(t,l)&&l!==o&&M(t,l,{get:()=>e[l],enumerable:!(h=Fe(e,l))||h.enumerable});return t};var Z=(t,e,o)=>(o=t!=null?Ne(xe(t)):{},Q(e||!t||!t.__esModule?M(o,"default",{value:t,enumerable:!0}):o,t)),De=t=>Q(M({},"__esModule",{value:!0}),t);var ee=D((Y,B)=>{"use strict";(function(t){"use strict";function e(n,m){var r=(n&65535)+(m&65535),I=(n>>16)+(m>>16)+(r>>16);return I<<16|r&65535}function o(n,m){return n<<m|n>>>32-m}function h(n,m,r,I,k,S){return e(o(e(e(m,n),e(I,S)),k),r)}function l(n,m,r,I,k,S,E){return h(m&r|~m&I,n,m,k,S,E)}function p(n,m,r,I,k,S,E){return h(m&I|r&~I,n,m,k,S,E)}function f(n,m,r,I,k,S,E){return h(m^r^I,n,m,k,S,E)}function g(n,m,r,I,k,S,E){return h(r^(m|~I),n,m,k,S,E)}function v(n,m){n[m>>5]|=128<<m%32,n[(m+64>>>9<<4)+14]=m;var r,I,k,S,E,c=1732584193,s=-271733879,d=-1732584194,a=271733878;for(r=0;r<n.length;r+=16)I=c,k=s,S=d,E=a,c=l(c,s,d,a,n[r],7,-680876936),a=l(a,c,s,d,n[r+1],12,-389564586),d=l(d,a,c,s,n[r+2],17,606105819),s=l(s,d,a,c,n[r+3],22,-1044525330),c=l(c,s,d,a,n[r+4],7,-176418897),a=l(a,c,s,d,n[r+5],12,1200080426),d=l(d,a,c,s,n[r+6],17,-1473231341),s=l(s,d,a,c,n[r+7],22,-45705983),c=l(c,s,d,a,n[r+8],7,1770035416),a=l(a,c,s,d,n[r+9],12,-1958414417),d=l(d,a,c,s,n[r+10],17,-42063),s=l(s,d,a,c,n[r+11],22,-1990404162),c=l(c,s,d,a,n[r+12],7,1804603682),a=l(a,c,s,d,n[r+13],12,-40341101),d=l(d,a,c,s,n[r+14],17,-1502002290),s=l(s,d,a,c,n[r+15],22,1236535329),c=p(c,s,d,a,n[r+1],5,-165796510),a=p(a,c,s,d,n[r+6],9,-1069501632),d=p(d,a,c,s,n[r+11],14,643717713),s=p(s,d,a,c,n[r],20,-373897302),c=p(c,s,d,a,n[r+5],5,-701558691),a=p(a,c,s,d,n[r+10],9,38016083),d=p(d,a,c,s,n[r+15],14,-660478335),s=p(s,d,a,c,n[r+4],20,-405537848),c=p(c,s,d,a,n[r+9],5,568446438),a=p(a,c,s,d,n[r+14],9,-1019803690),d=p(d,a,c,s,n[r+3],14,-187363961),s=p(s,d,a,c,n[r+8],20,1163531501),c=p(c,s,d,a,n[r+13],5,-1444681467),a=p(a,c,s,d,n[r+2],9,-51403784),d=p(d,a,c,s,n[r+7],14,1735328473),s=p(s,d,a,c,n[r+12],20,-1926607734),c=f(c,s,d,a,n[r+5],4,-378558),a=f(a,c,s,d,n[r+8],11,-2022574463),d=f(d,a,c,s,n[r+11],16,1839030562),s=f(s,d,a,c,n[r+14],23,-35309556),c=f(c,s,d,a,n[r+1],4,-1530992060),a=f(a,c,s,d,n[r+4],11,1272893353),d=f(d,a,c,s,n[r+7],16,-155497632),s=f(s,d,a,c,n[r+10],23,-1094730640),c=f(c,s,d,a,n[r+13],4,681279174),a=f(a,c,s,d,n[r],11,-358537222),d=f(d,a,c,s,n[r+3],16,-722521979),s=f(s,d,a,c,n[r+6],23,76029189),c=f(c,s,d,a,n[r+9],4,-640364487),a=f(a,c,s,d,n[r+12],11,-421815835),d=f(d,a,c,s,n[r+15],16,530742520),s=f(s,d,a,c,n[r+2],23,-995338651),c=g(c,s,d,a,n[r],6,-198630844),a=g(a,c,s,d,n[r+7],10,1126891415),d=g(d,a,c,s,n[r+14],15,-1416354905),s=g(s,d,a,c,n[r+5],21,-57434055),c=g(c,s,d,a,n[r+12],6,1700485571),a=g(a,c,s,d,n[r+3],10,-1894986606),d=g(d,a,c,s,n[r+10],15,-1051523),s=g(s,d,a,c,n[r+1],21,-2054922799),c=g(c,s,d,a,n[r+8],6,1873313359),a=g(a,c,s,d,n[r+15],10,-30611744),d=g(d,a,c,s,n[r+6],15,-1560198380),s=g(s,d,a,c,n[r+13],21,1309151649),c=g(c,s,d,a,n[r+4],6,-145523070),a=g(a,c,s,d,n[r+11],10,-1120210379),d=g(d,a,c,s,n[r+2],15,718787259),s=g(s,d,a,c,n[r+9],21,-343485551),c=e(c,I),s=e(s,k),d=e(d,S),a=e(a,E);return[c,s,d,a]}function L(n){var m,r="",I=n.length*32;for(m=0;m<I;m+=8)r+=String.fromCharCode(n[m>>5]>>>m%32&255);return r}function w(n){var m,r=[];for(r[(n.length>>2)-1]=void 0,m=0;m<r.length;m+=1)r[m]=0;var I=n.length*8;for(m=0;m<I;m+=8)r[m>>5]|=(n.charCodeAt(m/8)&255)<<m%32;return r}function C(n){return L(v(w(n),n.length*8))}function T(n,m){var r,I=w(n),k=[],S=[],E;for(k[15]=S[15]=void 0,I.length>16&&(I=v(I,n.length*8)),r=0;r<16;r+=1)k[r]=I[r]^909522486,S[r]=I[r]^1549556828;return E=v(k.concat(w(m)),512+m.length*8),L(v(S.concat(E),640))}function _(n){var m="0123456789abcdef",r="",I,k;for(k=0;k<n.length;k+=1)I=n.charCodeAt(k),r+=m.charAt(I>>>4&15)+m.charAt(I&15);return r}function R(n){return unescape(encodeURIComponent(n))}function i(n){return C(R(n))}function u(n){return _(i(n))}function b(n,m){return T(R(n),R(m))}function y(n,m){return _(b(n,m))}function P(n,m,r){return m?r?b(m,n):y(m,n):r?i(n):u(n)}typeof define=="function"&&define.amd?define(function(){return P}):typeof B=="object"&&B.exports?B.exports=P:t.md5=P})(Y)});var ne=D((N,te)=>{"use strict";(function(t,e){typeof N=="object"?te.exports=N=e():typeof define=="function"&&define.amd?define([],e):t.CryptoJS=e()})(N,function(){var t=t||(function(e,o){var h=Object.create||(function(){function i(){}return function(u){var b;return i.prototype=u,b=new i,i.prototype=null,b}})(),l={},p=l.lib={},f=p.Base=(function(){return{extend:function(i){var u=h(this);return i&&u.mixIn(i),(!u.hasOwnProperty("init")||this.init===u.init)&&(u.init=function(){u.$super.init.apply(this,arguments)}),u.init.prototype=u,u.$super=this,u},create:function(){var i=this.extend();return i.init.apply(i,arguments),i},init:function(){},mixIn:function(i){for(var u in i)i.hasOwnProperty(u)&&(this[u]=i[u]);i.hasOwnProperty("toString")&&(this.toString=i.toString)},clone:function(){return this.init.prototype.extend(this)}}})(),g=p.WordArray=f.extend({init:function(i,u){i=this.words=i||[],u!=o?this.sigBytes=u:this.sigBytes=i.length*4},toString:function(i){return(i||L).stringify(this)},concat:function(i){var u=this.words,b=i.words,y=this.sigBytes,P=i.sigBytes;if(this.clamp(),y%4)for(var n=0;n<P;n++){var m=b[n>>>2]>>>24-n%4*8&255;u[y+n>>>2]|=m<<24-(y+n)%4*8}else for(var n=0;n<P;n+=4)u[y+n>>>2]=b[n>>>2];return this.sigBytes+=P,this},clamp:function(){var i=this.words,u=this.sigBytes;i[u>>>2]&=4294967295<<32-u%4*8,i.length=e.ceil(u/4)},clone:function(){var i=f.clone.call(this);return i.words=this.words.slice(0),i},random:function(i){for(var u=[],b=(function(r){var r=r,I=987654321,k=4294967295;return function(){I=36969*(I&65535)+(I>>16)&k,r=18e3*(r&65535)+(r>>16)&k;var S=(I<<16)+r&k;return S/=4294967296,S+=.5,S*(e.random()>.5?1:-1)}}),y=0,P;y<i;y+=4){var n=b((P||e.random())*4294967296);P=n()*987654071,u.push(n()*4294967296|0)}return new g.init(u,i)}}),v=l.enc={},L=v.Hex={stringify:function(i){for(var u=i.words,b=i.sigBytes,y=[],P=0;P<b;P++){var n=u[P>>>2]>>>24-P%4*8&255;y.push((n>>>4).toString(16)),y.push((n&15).toString(16))}return y.join("")},parse:function(i){for(var u=i.length,b=[],y=0;y<u;y+=2)b[y>>>3]|=parseInt(i.substr(y,2),16)<<24-y%8*4;return new g.init(b,u/2)}},w=v.Latin1={stringify:function(i){for(var u=i.words,b=i.sigBytes,y=[],P=0;P<b;P++){var n=u[P>>>2]>>>24-P%4*8&255;y.push(String.fromCharCode(n))}return y.join("")},parse:function(i){for(var u=i.length,b=[],y=0;y<u;y++)b[y>>>2]|=(i.charCodeAt(y)&255)<<24-y%4*8;return new g.init(b,u)}},C=v.Utf8={stringify:function(i){try{return decodeURIComponent(escape(w.stringify(i)))}catch{throw new Error("Malformed UTF-8 data")}},parse:function(i){return w.parse(unescape(encodeURIComponent(i)))}},T=p.BufferedBlockAlgorithm=f.extend({reset:function(){this._data=new g.init,this._nDataBytes=0},_append:function(i){typeof i=="string"&&(i=C.parse(i)),this._data.concat(i),this._nDataBytes+=i.sigBytes},_process:function(i){var u=this._data,b=u.words,y=u.sigBytes,P=this.blockSize,n=P*4,m=y/n;i?m=e.ceil(m):m=e.max((m|0)-this._minBufferSize,0);var r=m*P,I=e.min(r*4,y);if(r){for(var k=0;k<r;k+=P)this._doProcessBlock(b,k);var S=b.splice(0,r);u.sigBytes-=I}return new g.init(S,I)},clone:function(){var i=f.clone.call(this);return i._data=this._data.clone(),i},_minBufferSize:0}),_=p.Hasher=T.extend({cfg:f.extend(),init:function(i){this.cfg=this.cfg.extend(i),this.reset()},reset:function(){T.reset.call(this),this._doReset()},update:function(i){return this._append(i),this._process(),this},finalize:function(i){i&&this._append(i);var u=this._doFinalize();return u},blockSize:512/32,_createHelper:function(i){return function(u,b){return new i.init(b).finalize(u)}},_createHmacHelper:function(i){return function(u,b){return new R.HMAC.init(i,b).finalize(u)}}}),R=l.algo={};return l})(Math);return t})});var oe=D((F,re)=>{"use strict";(function(t,e){typeof F=="object"?re.exports=F=e(ne()):typeof define=="function"&&define.amd?define(["./core"],e):e(t.CryptoJS)})(F,function(t){return(function(){var e=t,o=e.lib,h=o.WordArray,l=o.Hasher,p=e.algo,f=[],g=p.SHA1=l.extend({_doReset:function(){this._hash=new h.init([1732584193,4023233417,2562383102,271733878,3285377520])},_doProcessBlock:function(v,L){for(var w=this._hash.words,C=w[0],T=w[1],_=w[2],R=w[3],i=w[4],u=0;u<80;u++){if(u<16)f[u]=v[L+u]|0;else{var b=f[u-3]^f[u-8]^f[u-14]^f[u-16];f[u]=b<<1|b>>>31}var y=(C<<5|C>>>27)+i+f[u];u<20?y+=(T&_|~T&R)+1518500249:u<40?y+=(T^_^R)+1859775393:u<60?y+=(T&_|T&R|_&R)-1894007588:y+=(T^_^R)-899497514,i=R,R=_,_=T<<30|T>>>2,T=C,C=y}w[0]=w[0]+C|0,w[1]=w[1]+T|0,w[2]=w[2]+_|0,w[3]=w[3]+R|0,w[4]=w[4]+i|0},_doFinalize:function(){var v=this._data,L=v.words,w=this._nDataBytes*8,C=v.sigBytes*8;return L[C>>>5]|=128<<24-C%32,L[(C+64>>>9<<4)+14]=Math.floor(w/4294967296),L[(C+64>>>9<<4)+15]=w,v.sigBytes=L.length*4,this._process(),this._hash},clone:function(){var v=l.clone.call(this);return v._hash=this._hash.clone(),v}});e.SHA1=l._createHelper(g),e.HmacSHA1=l._createHmacHelper(g)})(),t.SHA1})});var wt={};G(wt,{TrackKey:()=>V,comments:()=>O,name:()=>vt,reportTeaEvent:()=>j,version:()=>gt});var ue=Z(ee(),1),fe=Z(oe(),1);function A(){return window.appId||null}function U(){var o;let t="suda-csrf-token",e=document.cookie.split("; ");for(let h of e){let[l,p]=h.split("=");if(l===t)return decodeURIComponent(p)}return(o=window.csrfToken)!=null?o:null}function $(){let t=globalThis.CLIENT_BASE_PATH||"/";return/^\/app\/[^/]/.test(t)}function ie(){switch(globalThis.ENVIRONMENT){case"gray":return"PRE";case"online":return"ONLINE";default:return"BOE"}}function se(){return window.appEnv!=null?window.appEnv==="runtime":!0}function ae(){let t=navigator.userAgent,e=/(phone|pad|pod|iPhone|iPod|ios|iPad|Android|Mobile|BlackBerry|IEMobile|MQQBrowser|JUC|Fennec|wOSBrowser|BrowserNG|WebOS|Symbian|Windows Phone)/i.test(t),o=/iPad|Tab|Tablet/i.test(t)&&navigator.maxTouchPoints>1;return e||o}async function ce(){var h;let t=A();if(!t)return{code:1,msg:"appId is required",data:{}};let e=$()?`/app/${t}/__runtime__/api/v1/studio/lark/user_info`:`/spark/b/${t}/lark/user_info`;return await(await fetch(e,{headers:{"X-Suda-Csrf-Token":(h=U())!=null?h:""}})).json()}var V={VIEW:"aily_agent_artifact_page_view"},Ue="08a441",$e="42b91e";function de(t){let e=String(t);return(0,fe.default)(Ue+(0,ue.default)(e+$e)).toString()}var W=!1;async function We(){var p,f,g,v;let{data:t}=await ce(),{tenantID:e,userID:o}=t||{},h=o&&o!=="0"?de(o):void 0,l=e&&e!=="0"?de(e):void 0;(p=window.collectEvent)==null||p.call(window,"init",{app_id:788827,channel:"cn",disable_auto_pv:!1,enable_ab_test:!1,enable_debug:!1,enable_stay_duration:!0,reportTime:1e3}),(g=window.collectEvent)==null||g.call(window,"config",{user_unique_id:h,device_type:ae()?"mobile":"pc",evtParams:{open_from:(f=new URLSearchParams(window.location.search).get("open-from"))!=null?f:void 0,env:ie(),user_id:h,tenant_id:l}}),W=!0,(v=window.collectEvent)==null||v.call(window,"start")}async function j({trackKey:t,trackParams:e={}}){var o;try{W||(W=!0,await We()),(o=window.collectEvent)==null||o.call(window,t,e)}catch(h){console.error(h)}}function le(){return j({trackKey:V.VIEW,trackParams:{artifact_uid:A(),agent_id:"agent_miaoda",url:window.location.href}})}function pe(){if(typeof crypto!="undefined"&&crypto.getRandomValues){let e=new Uint8Array(8);return crypto.getRandomValues(e),Array.from(e).map(o=>o.toString(16).padStart(2,"0")).join("")}let t="";for(let e=0;e<16;e++)t+=Math.floor(Math.random()*16).toString(16);return t}var me="x_sdk_device_id";function Ve(){try{let t=localStorage.getItem(me);return t||(t=pe(),localStorage.setItem(me,t)),t}catch{return pe()}}function je(){let t=typeof navigator!="undefined"?navigator.userAgent:"";return t&&(/Android/i.test(t)&&/Mobile/i.test(t)||/iPhone|iPod/i.test(t)||/BlackBerry|IEMobile|Opera Mini/i.test(t))?"mobile":"desktop"}var ze="pageSessionID";function Je(){try{return new URLSearchParams(window.location.search).get(ze)||""}catch{return""}}function Xe(t={}){let e=t.pvId||Je();return{app_id:window.appId||"",tenant_id:window.tenantId||"",user_id:window.userId||"",did:Ve(),module:"app_web",app_env:"runtime",source_type:"user",device_type:je(),release_commit_id:window.__RELEASE_COMMIT_ID__||"",...e?{pv_id:e}:{}}}function he(t){let e=Math.round(t);if(!Number.isFinite(e))throw new RangeError(`toNanoString: \u975E\u6CD5\u65F6\u95F4\u6233 ${t}`);return typeof BigInt!="function"?e===0?"0":`${e}000000`:String(BigInt(e)*BigInt(1e6))}var Ke="1.0.2";function qe(t,e){let o=Xe(e),h=he(Date.now());return{metricsData:{resource:{attributes:{sdk_version:Ke,sdk_lang:"javascript",sdk_type:"client-frontend"}},metrics:[{name:"apaas_internal_metrics_pv_uv",description:"Count of page views",unit:"",scopeName:"apaas_internal_metrics_pv_uv",sum:{aggregationTemporality:1,isMonotonic:!0,dataPoints:t.map(l=>({attributes:{...o,url:l.url,path:l.path,referrer:l.referrer},startTimeUnixNano:he(l.timestampMs),timeUnixNano:h,asDouble:1}))}}]}}}function Ge(t,e,o={},h){if(e.length===0)return;let l;try{l=JSON.stringify(qe(e,h))}catch{return}try{fetch(t,{method:"POST",headers:{"Content-Type":"application/json","X-Suda-Csrf-Token":window.csrfToken||"",...o},body:l,keepalive:!0}).catch(()=>{})}catch{}}var z="__APAAS_PV_TRACKER_STARTED__";function Qe(){try{let t=window;return t[z]?!1:(t[z]=!0,!0)}catch{return!0}}function ge(){try{window[z]=!1}catch{}}var Ze=class ve{constructor(){this.started=!1,this.disposers=[],this.holdsPvReporting=!1,this.buffer=[]}static get instance(){return this._instance||(this._instance=new ve),this._instance}start(e){var o;if(!this.started&&Qe()){this.holdsPvReporting=!0,this.config=e,this.started=!0;try{this.listenRouteChanges(),this.registerLifecycleListeners();let h=(o=e.flushIntervalMs)!=null?o:1e4;this.flushTimer=setInterval(()=>this.flush(),h)}catch(h){throw this.started=!1,this.flushTimer&&(clearInterval(this.flushTimer),this.flushTimer=void 0),this.holdsPvReporting=!1,ge(),h}}}shutdown(){this.flush(),this.flushTimer&&(clearInterval(this.flushTimer),this.flushTimer=void 0),this.firstFlushTimer&&(clearTimeout(this.firstFlushTimer),this.firstFlushTimer=void 0),this.started=!1;for(let e of this.disposers.splice(0))try{e()}catch{}this.holdsPvReporting&&(this.holdsPvReporting=!1,ge())}pageKey(){let{origin:e,pathname:o,search:h}=window.location;return`${e}${o}${h}`}scheduleFirstFlush(){var e;let o=(e=this.config)==null?void 0:e.firstFlushDelayMs;o==null||this.firstFlushTimer||(this.firstFlushTimer=setTimeout(()=>this.flush(),o))}recordPv(){let e=this.pageKey();this.lastKey!==e&&(this.lastKey=e,this.buffer.push({url:window.location.href,path:window.location.pathname,referrer:document.referrer,timestampMs:Date.now()}),this.scheduleFirstFlush())}flush(){if(!this.config||this.buffer.length===0)return;let e=this.buffer.splice(0);Ge(this.config.collectorUrl,e,this.config.headers,{pvId:this.config.pvId})}listenRouteChanges(){this.recordPv();let e=()=>this.recordPv();window.addEventListener("popstate",e),this.disposers.push(()=>window.removeEventListener("popstate",e)),this.patchHistory("pushState"),this.patchHistory("replaceState")}patchHistory(e){let o=history[e],h=()=>this.recordPv();history[e]=function(...l){let p=o.apply(this,l);return h(),p},this.disposers.push(()=>{history[e]=o})}registerLifecycleListeners(){let e=()=>{document.visibilityState==="hidden"&&this.flush()};document.addEventListener("visibilitychange",e),this.disposers.push(()=>document.removeEventListener("visibilitychange",e));let o=()=>this.flush();window.addEventListener("pagehide",o),this.disposers.push(()=>window.removeEventListener("pagehide",o))}},we=Ze.instance;function ye(){var o;let t=(o=A())!=null?o:"",e=$()?`/app/${t}/__runtime__/api/v1/observability/metrics/collect`:`/spark/app/${t}/runtime/api/v1/observability/metrics/collect`;we.start({collectorUrl:e})}var Ye=/\bLark\//i;function _e(){var e,o,h,l;let t=window;return typeof((h=(o=(e=t.webkit)==null?void 0:e.messageHandlers)==null?void 0:o.invokeNative)==null?void 0:h.postMessage)=="function"||typeof((l=t.Lark_Bridge)==null?void 0:l.invokeNative)=="function"?!0:Ye.test(navigator.userAgent)}function be({messageIds:t,token:e,docType:o=113}){var g,v;if(t.length===0||!e)return!1;let h={apiName:"markMiaodaFeedMessagesRead",data:{__v2__:!0,messageIds:t.map(String),token:e,docType:o}},l=window,p=(v=(g=l.webkit)==null?void 0:g.messageHandlers)==null?void 0:v.invokeNative;if(p!=null&&p.postMessage)return p.postMessage(h),!0;let f=l.Lark_Bridge;return f!=null&&f.invokeNative?(f.invokeNative(JSON.stringify(h)),!0):!1}var et=113,tt="/app/",nt="/__runtime__/api/v1/devops/read_lark_messages";function rt(t){if(!t||typeof t!="object")return[];let{data:e}=t;return Array.isArray(e)?e.map(String):e&&Array.isArray(e.message_ids)?e.message_ids.map(String):[]}var Ie=!1;async function ot(t){var h;let e=await fetch(`${tt}${t}${nt}`,{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json","X-Suda-Csrf-Token":(h=U())!=null?h:""}});if(!e.ok)return[];let o=await e.json();return rt(o)}async function Se(){if(Ie||!_e())return;Ie=!0;let t=A();if(t)try{let e=await ot(t);if(!e.length)return;be({messageIds:e,token:t,docType:et})}catch{}}function Ee(){let t="inspector-id";document.addEventListener("DOMContentLoaded",()=>{let e=window.Babel;if(!e||!e.registerPlugin)return;let o=null,h=()=>{let p={},f=0;return document.querySelectorAll('script[type="text/babel"],script[type="text/jsx"]').forEach(g=>{let v=g.getAttribute("src");if(v){let L=v.split("?")[0],w=L.split("/").pop()||L;p[w]=w in p?"":L}else{f++;let L=f===1?"Inline Babel script":`Inline Babel script (${f})`;p[L]=g.getAttribute("data-filename")||`inline-${f-1}`}}),p};e.availablePlugins&&delete e.availablePlugins[t],e.registerPlugin(t,({types:p})=>({visitor:{JSXOpeningElement(f,g){let v=f.node;if(v.name&&v.name.type==="JSXMemberExpression")return;for(let y=0;y<v.attributes.length;y++){let P=v.attributes[y];if(P.type==="JSXAttribute"&&P.name&&P.name.name==="data-inspector-id")return}let L=g.file&&g.file.opts&&g.file.opts.filename||"?";o===null&&(o=h());let w=L.split("?")[0],C=w.split("/").pop()||w,T=o[L]||o[C]||w.replace(/^\/?[a-z][a-z0-9+.-]*:\/{1,2}[^/]+/i,"").replace(/^\/+/,"")||L,_=v.loc&&v.loc.start,R=_?_.line:0,i=_?_.column+1:0,u=v.name&&v.name.type==="JSXIdentifier"?v.name.name:T,b=`jsx:${T}:${u}:${R}:${i}`;v.attributes.push(p.jsxAttribute(p.jsxIdentifier("data-inspector-id"),p.stringLiteral(b)))}}}));let l="";try{let p=document.getElementById("__srcmap");if(p&&p.textContent){let f=JSON.parse(p.textContent),g=f==null?void 0:f.file;typeof g=="string"&&(l=g)}}catch{}document.querySelectorAll('script[type="text/babel"],script[type="text/jsx"]').forEach((p,f)=>{let g=p.getAttribute("data-plugins")||"";if(g.indexOf(t)<0&&p.setAttribute("data-plugins",g?`${g},${t}`:t),!p.hasAttribute("data-filename")){let v=l?`${l}#inline-${f}`:`inline-${f}`;p.setAttribute("data-filename",p.getAttribute("src")||v)}})})}var O={};G(O,{destroy:()=>ut,init:()=>X,version:()=>dt});var it=new Set(["https://comment.feishuapp.cn","https://comment.aiforce.cloud","https://comment.doubaoapps.com","https://comment.feishu.link","https://comment.feishuapp.com","https://comment.doubaowork.link","https://comment.doubao.link"]);function H(t,e){try{let o=new URL(t.src,document.URL);return!t.isConnected||t.hasAttribute("srcdoc")||!(e?o.origin===e:it.has(o.origin))||o.username||o.password?void 0:o}catch{return}}function x(){try{let t=window.__miaodaCommentIframeOrigin__;if(!t)return;let e=new URL(t);return e.protocol==="https:"&&!e.username&&!e.password&&e.origin===t?t:void 0}catch{return}}var ke="ccm-comment-bootstrap",st=x();function Ce(){return(t,e,o)=>{let h=H(t,st);return h?new Promise((l,p)=>{var C;let f=()=>{clearTimeout(w),window.removeEventListener("message",L),o.removeEventListener("abort",v)},g=T=>{f(),p(T)},v=()=>g(new Error("Comment session destroyed")),L=T=>{let _=T.data;if(T.source!==t.contentWindow||T.origin!==h.origin||(_==null?void 0:_.channel)!==ke||_.version!==1||_.type!=="waiting"||_.bootstrapSource===void 0)return;if(typeof _.bootstrapSource!="string"||!_.bootstrapSource.length||_.bootstrapSource.length>65536||typeof _.bootstrapVersion!="string"||!/^\d+\.\d+\.\d+(?:-[a-zA-Z0-9]+(?:\.[a-zA-Z0-9]+)*)?$/.test(_.bootstrapVersion)||_.bootstrapVersion.length>64||typeof _.buildId!="string"||!_.buildId.length||_.buildId.length>128){g(new Error("Invalid comment bootstrap payload"));return}f();let R=window,i=R.CCMCommentBootstrap,u=document.createElement("script");e&&(u.nonce=e),u.textContent=_.bootstrapSource;try{R.CCMCommentBootstrap=void 0,document.head.appendChild(u);let b=R.CCMCommentBootstrap;if(!b||typeof b.init!="function"||b.version!==_.bootstrapVersion||b.buildId!==_.buildId)throw new Error("Comment bootstrap blocked or version/buildId mismatch");l(b)}catch(b){R.CCMCommentBootstrap=i,p(b)}finally{u.remove()}},w=setTimeout(()=>g(new Error("Comment bootstrap announcement timed out")),15e3);if(window.addEventListener("message",L),o.addEventListener("abort",v,{once:!0}),o.aborted){v();return}(C=t.contentWindow)==null||C.postMessage({channel:ke,version:1,type:"request-bootstrap"},h.origin)}):Promise.reject(new Error("Untrusted comment iframe"))}}function Pe(t){let e;function o(){e==null||e.session.destroy()}function h(l){let{iframe:p}=l;if(!(p instanceof HTMLIFrameElement))throw new Error("A comment iframe is required");if((e==null?void 0:e.iframe)===p)return e.session;o();let f=new AbortController,g,v=new Promise((C,T)=>{let _=()=>{i(),C()},R=()=>{i(),T(new Error("Comment session destroyed"))},i=()=>{document.removeEventListener("DOMContentLoaded",_),f.signal.removeEventListener("abort",R)};f.signal.addEventListener("abort",R,{once:!0}),document.readyState==="loading"?document.addEventListener("DOMContentLoaded",_,{once:!0}):_()}).then(async()=>{if(f.signal.aborted)throw new Error("Comment session destroyed");let C=await t(l,f.signal);if(g=C,f.signal.aborted)throw C.destroy(),new Error("Comment session destroyed");return C.ready}),L=C=>{C.persisted||w.destroy()},w={ready:v,destroy(){f.abort(),g==null||g.destroy(),window.removeEventListener("pagehide",L),(e==null?void 0:e.session)===w&&(e=void 0)}};return e={iframe:p,session:w},window.addEventListener("pagehide",L),v.catch(()=>w.destroy()),w}return{init:h,destroy:o}}var at=document.currentScript instanceof HTMLScriptElement?document.currentScript.nonce:void 0,Te="__miaodaCommentRuntime__",Re=window,ct=Ce(),Le,J=(Le=Re[Te])!=null?Le:Pe(async(t,e)=>{let o=await ct(t.iframe,t.nonce,e);if(e.aborted)throw new Error("Comment session destroyed");return o.init(t)});Re[Te]=J;var dt="alpha.20261125112151";function X({iframe:t,nonce:e=at}){return J.init({iframe:t,nonce:e})}var ut=J.destroy;function Ae(){let t=()=>{let e=document.getElementById("miaoda-html-comment");if(e instanceof HTMLIFrameElement)try{X({iframe:e}).ready.catch(o=>{console.warn("[MiaodaComments] initialization failed",o)})}catch(o){console.warn("[MiaodaComments] initialization failed",o)}};document.readyState==="loading"?document.addEventListener("DOMContentLoaded",t,{once:!0}):t()}var ft=/^[MmLlHhVvCcSsQqTtAaZz0-9.,\- ]+$/,lt=/^app_[a-zA-Z0-9]+$/;function Me(t){return typeof t=="string"&&lt.test(t)?t:""}function pt(t,e){try{let o=new URL(String(t)),h=e?"https://accounts.doubao.com":"https://open.feishu.cn",l=e?"/authorize":"/open-apis/authen/v1/authorize";return o.protocol==="https:"&&!o.username&&!o.password&&o.origin===h&&o.pathname===l?o.href:""}catch{return""}}function mt(t){if(!t||typeof t!="object")return!1;let e=t;return[e.top,e.right,e.bottom,e.left].every(o=>typeof o=="number"&&Number.isFinite(o)&&o>=0)}function ht(t,e={}){var m,r,I,k;let o=H(t,e.trustedOrigin);if(!o)return()=>{};let h=(m=e.location)!=null?m:window.location,l=(r=e.fetch)!=null?r:window.fetch.bind(window),p=(I=e.navigate)!=null?I:(S=>window.location.assign(S)),f=Me((k=e.appId)!=null?k:window.appId),g=document.documentElement,v=g.style.getPropertyValue("overflow"),L=g.style.getPropertyPriority("overflow"),w=!1,C=!1,T=!1,_=!1,R=()=>{var S;(S=t.contentWindow)==null||S.postMessage({type:"ccm-share-init",pageUrl:h.href},o.origin)},i=S=>{S&&!w?(w=!0,g.style.setProperty("overflow","hidden")):!S&&w&&(w=!1,v?g.style.setProperty("overflow",v,L):g.style.removeProperty("overflow"))},u=async()=>{var s;if(C||!f)return;let S=h.hostname.toLowerCase(),E=S.endsWith(".doubao.link"),c=S.endsWith(".feishu.link");if(!(!E&&!c)){C=!0;try{let d=E?`${o.origin}/iframe/login?app_id=${encodeURIComponent(f)}&redirect_uri=${encodeURIComponent(h.href)}`:`/app/${encodeURIComponent(f)}/__runtime__/api/v1/account/login/url?acceptedPolicy=true&redirectURI=${encodeURIComponent(h.href)}`,a=await l(d,{credentials:"include",cache:"no-store"});if(!a.ok)throw new Error("LOGIN_URL_REQUEST_FAILED");let K=await a.json(),q=pt(K.status_code==="0"?(s=K.data)==null?void 0:s.loginURL:void 0,E);if(!q)throw new Error("INVALID_LOGIN_URL");p(q)}catch{C=!1}}},b=()=>{T||!f||(T=!0,p(`/app/${encodeURIComponent(f)}/runtime/page/logout?redirect=${encodeURIComponent(h.href)}`))},y=S=>{if(S.source!==t.contentWindow||S.origin!==o.origin)return;let E=S.data||{};if(E.version===1&&E.type==="ccm-share-login"){u();return}if(E.version===1&&E.type==="ccm-share-logout"){b();return}if(E.type==="ccm-share-ready"){R();return}if(E.type==="ccm-share-clip"){if(E.mode==="none")t.style.clipPath="none";else if(E.mode==="inset"&&mt(E.rect)){let{top:c,right:s,bottom:d,left:a}=E.rect;t.style.clipPath=`inset(${c}px ${s}px ${d}px ${a}px)`}else E.mode==="path"&&typeof E.path=="string"&&ft.test(E.path)&&(t.style.clipPath=`path("${E.path}")`);return}E.type==="ccm-share-scroll-lock"&&typeof E.locked=="boolean"&&i(E.locked)},P=()=>{_||(_=!0,t.removeEventListener("load",R),window.removeEventListener("message",y),window.removeEventListener("pagehide",n),i(!1))},n=S=>{S.persisted||P()};return t.addEventListener("load",R),window.addEventListener("message",y),window.addEventListener("pagehide",n),R(),P}function Be(t={}){let e=Me(window.appId),o=x();if(!e||!o)return()=>{};let h=!1,l=()=>{},p=()=>{if(h)return;let f=document.getElementById("miaoda-html-comment");f instanceof HTMLIFrameElement&&(l=ht(f,{...t,appId:e,trustedOrigin:o}))};return document.readyState==="loading"?document.addEventListener("DOMContentLoaded",p,{once:!0}):p(),()=>{h=!0,document.removeEventListener("DOMContentLoaded",p),l()}}var gt="alpha.20261125112151",vt="@lark-apaas/miaoda-coding-sdk";Ee();Be();se()&&(le(),ye());Se();Ae();return De(wt);})();
+</script><meta property="og:title" content="计组冲刺"><meta property="og:image" content="https://lf3-static.bytednsdoc.com/obj/eden-cn/ylcylz_fsph_ryhs/ljhwZthlaukjlkulzlp/feisuda/avatar/11.svg"><link rel="icon" href="https://lf3-static.bytednsdoc.com/obj/eden-cn/ylcylz_fsph_ryhs/ljhwZthlaukjlkulzlp/feisuda/avatar/11.svg"><script type="application/json" id="__srcmap">{"gen":"24746973","file":"index.html","entries":[]}</script>
+<meta charset="UTF-8" data-inspector-id="html:24746973:2">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" data-inspector-id="html:24746973:3">
+<title>计组期末冲刺 · 精简强化版</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;background:#f4f1ea;color:#23201c;line-height:1.65}
+#app{max-width:760px;margin:0 auto;padding:0 0 84px}
+header{position:sticky;top:0;z-index:20;background:linear-gradient(160deg,#2f4858,#33658a);color:#fff;padding:14px 16px 12px;box-shadow:0 4px 14px rgba(0,0,0,.15)}
+h1{margin:0;font-size:18px;font-weight:700;letter-spacing:.5px}
+h1 small{font-weight:400;font-size:12px;opacity:.8;margin-left:6px}
+.stats{display:flex;gap:14px;font-size:12px;margin-top:6px;opacity:.92}
+.stats b{font-size:15px;font-weight:700}
+.bar{height:6px;border-radius:99px;background:rgba(255,255,255,.22);margin-top:9px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ffd166,#ef8354);border-radius:99px;transition:width .3s}
+.hbtns{display:flex;gap:8px;margin-top:9px}
+.hbtn{flex:0 0 auto;border:1px solid rgba(255,255,255,.45);background:rgba(255,255,255,.1);color:#fff;font-size:12px;padding:5px 10px;border-radius:8px;cursor:pointer}
+.hbtn:active{background:rgba(255,255,255,.25)}
+nav{position:fixed;bottom:0;left:0;right:0;z-index:30;background:#fff;border-top:1px solid #e6e0d5;display:flex;overflow-x:auto;padding:6px 4px 8px;box-shadow:0 -2px 12px rgba(0,0,0,.06)}
+nav button{flex:1 0 62px;border:0;background:none;font-size:12px;color:#8a8378;padding:6px 2px;border-radius:10px;cursor:pointer;font-family:inherit}
+nav button.on{color:#33658a;font-weight:700;background:#e8f0f5}
+nav button i{display:block;font-size:15px;font-style:normal;line-height:1.2}
+main{padding:12px 12px 0}
+.intro{background:#fffdf8;border:1px dashed #d9cfbc;border-radius:12px;padding:10px 12px;font-size:13px;color:#5b5346;margin-bottom:10px}
+.grp{display:flex;align-items:center;gap:8px;margin:16px 4px 8px;font-size:13px;font-weight:700;color:#33658a}
+.grp:before{content:"";width:4px;height:14px;background:#ef8354;border-radius:2px}
+.grp span{font-weight:400;color:#9a9184;font-size:12px}
+.card{background:#fff;border-radius:14px;padding:13px 14px;margin-bottom:10px;box-shadow:0 1px 3px rgba(60,50,30,.07);border-left:4px solid #ddd}
+.card.lv1{border-left-color:#e4572e}
+.card.lv2{border-left-color:#f0a202}
+.card.lv3{border-left-color:#b8b2a7}
+.qhead{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:11px;color:#8a8378;margin-bottom:6px}
+.tag{padding:1px 7px;border-radius:99px;font-size:11px;white-space:nowrap}
+.lv1 .tag.lv{background:#fdece7;color:#c43c14}
+.lv2 .tag.lv{background:#fef4e0;color:#a86b00}
+.lv3 .tag.lv{background:#f0eee9;color:#7a7468}
+.tag.star{background:#ffe9c9;color:#a15c00;font-weight:700}
+.tag.kp{background:#eef3f7;color:#3d6a87;cursor:pointer}
+.qtext{font-size:15px;margin:0 0 10px;font-weight:600;line-height:1.6}
+.opts{display:flex;flex-direction:column;gap:7px}
+.opt{border:1px solid #e5ded2;background:#fdfcf9;border-radius:10px;padding:9px 11px;font-size:14px;text-align:left;cursor:pointer;font-family:inherit;color:#2b2721;display:flex;gap:8px;align-items:flex-start}
+.opt em{font-style:normal;font-weight:700;color:#8a8378;flex:0 0 auto}
+.opt.ok{border-color:#2a9d8f;background:#e9f7f4}.opt.ok em{color:#1d7a6e}
+.opt.no{border-color:#e4572e;background:#fdeee9}.opt.no em{color:#c43c14}
+.opt[disabled]{cursor:default;opacity:1}
+input.bk{width:100%;border:1px solid #e5ded2;border-radius:10px;padding:10px;font-size:15px;font-family:inherit;background:#fdfcf9}
+.jrow{display:flex;gap:8px}
+.jbtn{flex:1;border:1px solid #e5ded2;background:#fdfcf9;border-radius:10px;padding:10px;font-size:15px;cursor:pointer;font-family:inherit}
+.jbtn.ok{border-color:#2a9d8f;background:#e9f7f4;color:#1d7a6e;font-weight:700}
+.jbtn.no{border-color:#e4572e;background:#fdeee9;color:#c43c14;font-weight:700}
+.row{display:flex;gap:8px;margin-top:9px;flex-wrap:wrap}
+.btn{border:0;border-radius:9px;padding:8px 14px;font-size:13px;background:#33658a;color:#fff;cursor:pointer;font-family:inherit}
+.btn.ghost{background:#f1ede4;color:#5b5346}
+.btn.small{padding:6px 10px;font-size:12px}
+.fb{margin-top:10px;border-radius:10px;padding:10px 12px;font-size:13.5px;line-height:1.7;display:none}
+.fb.show{display:block}
+.fb.good{background:#eef8f5;border:1px solid #c9e8e0}
+.fb.bad{background:#fdf1ec;border:1px solid #f6d3c6}
+.fb .ans{font-weight:700;color:#1d7a6e;margin-bottom:4px}
+.fb.bad .ans{color:#c43c14}
+.fb .why{margin:2px 0 0}
+.fb .trap{margin-top:6px;color:#a1531b;background:#fff6e8;border-radius:8px;padding:6px 9px;font-size:13px}
+.fb .ansref{white-space:pre-wrap;font-size:13.5px}
+.wrongcard .miss{color:#c43c14;font-weight:600}
+.kpx{background:#fdfcf9;border:1px solid #e8e1d4;border-radius:10px;padding:9px 11px;margin-top:10px;font-size:13.5px}
+.kpx h4{margin:0 0 6px;font-size:13px;color:#33658a}
+.kpx p{margin:0 0 6px}
+.kpx .lab{display:inline-block;background:#eef3f7;color:#3d6a87;border-radius:6px;padding:0 6px;font-size:11px;margin-right:5px}
+.weak{background:#fff6e8;border-color:#f0d9b5}
+.kcard{background:#fff;border-radius:14px;padding:14px;margin-bottom:10px;box-shadow:0 1px 3px rgba(60,50,30,.07)}
+.kcard h3{margin:0 0 4px;font-size:15px;color:#2f4858}
+.kcard .sub{font-size:11px;color:#9a9184;margin-bottom:8px}
+.kcard .blk{margin:8px 0;font-size:13.5px}
+.kcard .blk b{display:inline-block;color:#33658a;margin-bottom:2px}
+.kcard ul{margin:4px 0 0;padding-left:18px;font-size:13.5px}
+.kcard li{margin:3px 0}
+.chap{margin:18px 6px 8px;font-size:14px;font-weight:700;color:#2f4858;border-bottom:2px solid #e6e0d5;padding-bottom:5px}
+.legend{font-size:11.5px;color:#8a8378;padding:8px 4px 0;display:flex;gap:10px;flex-wrap:wrap}
+.dot{display:inline-block;width:8px;height:8px;border-radius:99px;margin-right:3px}
+.empty{text-align:center;color:#9a9184;font-size:13px;padding:40px 20px}
+.toast{position:fixed;left:50%;bottom:88px;transform:translateX(-50%);background:rgba(35,32,28,.9);color:#fff;font-size:13px;padding:8px 16px;border-radius:99px;opacity:0;pointer-events:none;transition:opacity .25s;z-index:50}
+.toast.on{opacity:1}
+</style>
+</head>
+<body data-inspector-id="html:24746973:4">
+<div id="app" data-inspector-id="html:24746973:5">
+  <header data-inspector-id="html:24746973:6">
+    <h1 data-inspector-id="html:24746973:7">计组期末冲刺 · 精简强化版 <small id="tot" data-inspector-id="html:24746973:8"></small></h1>
+    <div class="stats" data-inspector-id="html:24746973:9">
+      <span data-inspector-id="html:24746973:10">已练 <b id="sDone" data-inspector-id="html:24746973:11">0</b></span>
+      <span data-inspector-id="html:24746973:12">正确率 <b id="sAcc" data-inspector-id="html:24746973:13">--</b></span>
+      <span data-inspector-id="html:24746973:14">错题 <b id="sWrong" data-inspector-id="html:24746973:15">0</b></span>
+    </div>
+    <div class="bar" data-inspector-id="html:24746973:16"><i id="sBar" data-inspector-id="html:24746973:17"></i></div>
+    <div class="hbtns" data-inspector-id="html:24746973:18">
+      <button class="hbtn" id="bReset" data-inspector-id="html:24746973:19">重置进度</button>
+      <button class="hbtn" id="bOnly" data-inspector-id="html:24746973:20">只看★重点</button>
+    </div>
+  </header>
+  <main id="main" data-inspector-id="html:24746973:21"></main>
+  <nav id="nav" data-inspector-id="html:24746973:22"></nav>
+</div>
+<div class="toast" id="toast" data-inspector-id="html:24746973:23"></div>
+<script>
+/* ============ 数据 ============ */
+const DATA = {qs:[
+/* ---------- 单选 ---------- */
+{id:'c1',t:'c',kp:'k1',lv:1,star:true,q:'现代冯·诺依曼计算机在体系结构上的主要特点是（ ）。',o:['以存储器为中心','以运算器为中心','以控制器为中心','以输入输出设备为中心'],a:'A',
+why:'早期机器的数据都得从运算器身上过一遍，运算器就是那个“必经的收费站”，所以那时以运算器为中心。后来内存变大、总线变强，数据可以在内存和外设之间直接进出，CPU 不用当中转站了，于是改成以存储器为中心。',
+trap:'课本上那张经典框图画的其实是“早期”结构；题干只要带“现代”两个字，就选存储器。'},
+{id:'c2',t:'c',kp:'k1',lv:1,q:'冯·诺依曼计算机工作方式的核心是（ ）。',o:['按地址访问存储器、顺序取出并执行指令','由数据流驱动执行','按位并行运算','多处理器同时执行'],a:'A',
+why:'程序先整块存进内存，CPU 拿着 PC 指着的地址，一条一条取、一条一条执行——这就是“存储程序 + 顺序执行”。',
+trap:'“数据流驱动”“多核并行”是现代体系结构的补充手段，不是冯·诺依曼的核心。'},
+{id:'c3',t:'c',kp:'k1',lv:1,q:'计算机硬件系统由运算器、控制器、存储器、输入设备和（ ）五大部件组成。',o:['输出设备','寄存器','累加器','运算部件'],a:'A',
+why:'背四个字就行：运、控、存、入、出。',
+trap:'寄存器、累加器都是“部件里面的零件”，不能算五大部件之一。'},
+{id:'c4',t:'c',kp:'k1',lv:1,q:'下列软件中，属于系统软件的是（ ）。',o:['操作系统','工资管理程序','浏览器','文字处理软件'],a:'A',
+why:'系统软件是“给机器自己用的”：操作系统、编译程序、解释程序、汇编程序、数据库管理系统。应用软件是“给具体业务用的”。',
+trap:'浏览器最容易被误当成系统软件，它其实是应用软件。'},
+{id:'c5',t:'c',kp:'k1',lv:1,star:true,q:'计算机五级层次结构中，最靠近硬件、由硬件直接执行的是（ ）。',o:['微程序设计级','机器语言级','操作系统级','高级语言级'],a:'A',
+why:'五级从下往上：微程序设计级 → 机器语言级 → 操作系统级 → 汇编语言级 → 高级语言级。最底下跑的一条条微指令，才是电路真正在动的东西。',
+trap:'“机器语言级”只是程序员能碰到的最底层，再往下还有微程序这一层。'},
+{id:'c6',t:'c',kp:'k1',lv:2,star:true,q:'用汇编语言编写的程序，相对机器语言来说（ ）。',o:['更容易阅读和编写','运行速度更快','不需要翻译就能执行','与具体硬件无关'],a:'A',
+why:'机器码是纯 0/1 天书，汇编只是给每条指令起了名字（MOV、ADD），所以好读好写。但它本质上还是“一条对一条”地对应机器指令，仍要靠汇编程序翻译，运行不会更快，也照样绑死在某一种 CPU 上。',
+trap:'另外三个选项都是错的：更快 ✗、不用翻译 ✗、与硬件无关 ✗。'},
+{id:'c7',t:'c',kp:'k1',lv:3,q:'五级层次结构中，面向用户、方便编写应用程序的是（ ）。',o:['高级语言级','机器语言级','操作系统级','汇编语言级'],a:'A',
+why:'C、Java 都活在这一层，专门让你少操心硬件。',
+trap:'汇编语言级虽然比机器码好写，仍是“面向机器”的低级语言。'},
+{id:'c8',t:'c',kp:'k2',lv:1,star:true,q:'8 位定点补码整数所能表示的最小负数是（ ）。',o:['-127','-128','-255','-256'],a:'B',
+why:'8 位一共只有 2⁸=256 种编码。原码要留 +0 和 -0 两个位置，白白浪费一个；补码让 0 只占一个位置，省下来的那个位置就给了 -128。',
+trap:'-127 是原码的最小负数，别混。'},
+{id:'c9',t:'c',kp:'k2',lv:1,star:true,q:'字长为 8 位、采用补码表示的定点小数，所能表示的最小数为（ ）。',o:['-1','-127/128','-255/256','1/128'],a:'A',
+why:'定点小数补码的范围是 -1 ~ +(1-2⁻⁷)，最小就是 -1，对应编码 1.0000000。',
+trap:'千万别把整数范围 -128~127 直接搬过来；小数的最小值是 -1。'},
+{id:'c10',t:'c',kp:'k2',lv:1,star:true,q:'已知 [x]补 = 1.0101，则真值 x =（ ）。',o:['-0.1011','-0.1101','+0.1011','-0.0101'],a:'A',
+why:'两条路都行。① 口诀：负数补码“取反加 1”得绝对值——1.0101 取反得 0.1010，加 1 得 0.1011，所以是 -0.1011。② 速算：把补码当无符号数算，再减 2ⁿ。这里是 1 位符号+4 位小数共 5 位，10101B=21，21-32=-11，除 16 得 -0.6875。',
+trap:'最常见的错是“先减 1 再取反”，那是从补码还原别的编码，顺序反了。记住：取反，再加 1。'},
+{id:'c11',t:'c',kp:'k2',lv:1,star:true,q:'8 位补码 10000001 表示的十进制真值是（ ）。',o:['-127','-1','-128','+127'],a:'A',
+why:'速算法：当无符号数看是 129，129-256=-127。也可以按位权展开：1.0000001 = -128+1 = -127。',
+trap:'看见首位是 1 就答“-1”或“-128”都错；-128 的编码是 10000000。'},
+{id:'c12',t:'c',kp:'k3',lv:1,star:true,q:'浮点数 N = M×r^E 中，尾数 M 的位数、阶码 E 的位数分别决定（ ）。',o:['精度、范围','范围、精度','符号、精度','精度、符号'],a:'A',
+why:'尾数管“能写多细”——有效数字有几位；阶码管“能写多大”——小数点能挪多远。就像科学计数法 1.234×10⁵：能表示到 10 的几十次方是阶码的功劳，能写 1.234 还是 1.2345 是尾数决定的。',
+trap:'这两个最爱被出成一对，互相搞反；一句话记牢：尾数精度、阶码范围。'},
+{id:'c13',t:'c',kp:'k3',lv:1,star:true,q:'浮点加减运算中，“对阶”的含义和原则是（ ）。',o:['使尾数相等；“大阶向小阶”看齐','使阶码相等；“小阶向大阶”看齐','使符号相同；任意看齐','使小数点对齐；阶码相加'],a:'B',
+why:'两个数阶码不同，尾数就“量纲”不同，没法直接加。先把阶码统一：让阶小的那个数尾数右移、阶码加 1，直到两家阶码一样（小向大看齐）。为什么不反过来？往小的看齐要左移尾数，会把最高有效位挤出去，直接报废；往大的看齐只丢末尾低位，误差最小。',
+trap:'三个点连着考：含义=让阶码相等；方向=小向大；手段=尾数右移。'},
+{id:'c14',t:'c',kp:'k3',lv:1,q:'IEEE754 单精度浮点数中，阶码采用的编码是（ ）。',o:['原码','补码','移码（偏置 127）','反码'],a:'C',
+why:'阶码用移码 E=e+127。好处是浮点数比较大小可以直接按无符号数比，全 0 的 00000000 也正好是最小阶。',
+trap:'偏置是 127，不是 128——这是判断题的老陷阱。'},
+{id:'c15',t:'c',kp:'k2',lv:2,q:'8 位补码整数 -37 的二进制表示是（ ）。',o:['11011011','10100101','11011010','10100110'],a:'A',
+why:'37=00100101，取反得 11011010，末位加 1 得 11011011。验算：219-256=-37，对。',
+trap:'忘了末尾加 1 就会写成 11011010，那是反码。'},
+{id:'c16',t:'c',kp:'k2',lv:2,q:'变形补码（双符号位）运算结果的双符号位为 10，表示（ ）。',o:['正溢出','负溢出','无溢出','结果为零'],a:'B',
+why:'双符号位就是把符号位拷贝一份当“双保险”：00 正且没溢、11 负且没溢、01 正数加过了头（正溢）、10 负数加过了头（负溢）。',
+trap:'01 和 10 都是溢出，但方向相反，别只记“不一样就是溢出”就完事。'},
+{id:'c17',t:'c',kp:'k3',lv:2,q:'移码（偏置 127）中，阶码真值 e=-2 对应的移码是（ ）。',o:['125','127','129','-2'],a:'A',
+why:'E = e + 127 = 125，写成 8 位是 01111101。',
+trap:'用 128 去加就会错成 126，记住偏置是 127。'},
+{id:'c18',t:'c',kp:'k2',lv:2,q:'补码加减运算中，判断溢出的方法是（ ）。',o:['双符号位法或进位判断法','只看符号位','只看数值位','无法判断'],a:'A',
+why:'双符号位法：01 正溢、10 负溢；单符号位法看两个进位：符号位进位和最高数值位进位不同，就溢出。',
+trap:'只看符号位是不够的——两个正数相加也可能变成负数，那就是溢出的表现。'},
+{id:'c19',t:'c',kp:'k4',lv:1,star:true,q:'动态 MOS 存储器（DRAM）刷新时，通常以（ ）为单位进行。',o:['位','字节','行','整个芯片'],a:'C',
+why:'DRAM 一个 bit 就靠一个小电容存电荷，电容会漏电，得定期补电。存储阵列是一片行列网格，同一根字线连着的一整行可以同时补，所以按行刷新最省时间。',
+trap:'不是按字节，也不是整片重写；记住“按行”。'},
+{id:'c20',t:'c',kp:'k5',lv:1,star:true,q:'Cache 与主存之间的地址映射和变换是由（ ）实现的。',o:['操作系统','编译器','用户程序','专用硬件'],a:'D',
+why:'Cache 纯属硬件行为：CPU 送出地址，硬件同时查 Cache 和主存，命中就直接拿 Cache 里的，全程没惊动任何软件。',
+trap:'只有“主存—辅存”那一层才是硬件+操作系统一起管。'},
+{id:'c21',t:'c',kp:'k4',lv:1,star:true,q:'下列存储器中，存取速度最快的是（ ）。',o:['寄存器','Cache','主存','磁盘'],a:'A',
+why:'从快到慢：寄存器 > Cache > 主存 > 磁盘。寄存器就在 CPU 里面，几乎和运算同速。',
+trap:'Cache 很快，但它在 CPU 外面，只能排第二。'},
+{id:'c22',t:'c',kp:'k5',lv:1,star:true,q:'Cache 对应用程序员来说是（ ）。',o:['透明的','可见的','必须手动管理的','要用软件控制的'],a:'A',
+why:'“透明”在计算机里不是“看得见”，而是“你看不见也管不着”。你写 int[] a 的时候，哪一段进了 Cache 是硬件自己决定的，你根本不用写代码去管。',
+trap:'判断句“用户可以像用主存一样直接控制 Cache”是错的，正好说反。'},
+{id:'c23',t:'c',kp:'k5',lv:1,q:'关于 Cache 的三种映射方式，下列说法正确的是（ ）。',o:['全相联可装入任意一行，硬件也最简单','全相联可装入任意一行，直接映射硬件最简单','直接映射可装入任意一行','组相联只能装入固定的那一行'],a:'B',
+why:'直接映射：主存块算一下就知道该去 Cache 哪一行，硬件最省，但容易撞车。全相联：哪个空位都能放，得把每一行都比一遍，比较器一大堆，最贵但命中率最高。组相联：组间直接、组内全相联，两头折中，实际最常用。',
+trap:'“最灵活”和“最简单”正好在两端，别记串。'},
+{id:'c24',t:'c',kp:'k4',lv:1,q:'SRAM 与 DRAM 相比，SRAM 的特点是（ ）。',o:['速度快、集成度低、价格高','速度慢、集成度高、价格低','速度慢、价格高','需要定时刷新'],a:'A',
+why:'SRAM 用 6 个管子搭一个触发器存 1 bit，稳、快、不用刷新，但占地儿、贵，所以只做小容量 Cache；DRAM 一个电容加一个管子，便宜又密集，做主存。',
+trap:'“需要刷新”是 DRAM 的特征，别安到 SRAM 头上。'},
+{id:'c25',t:'c',kp:'k4',lv:1,q:'Cache—主存层次主要解决（ ）问题。',o:['CPU 与主存速度不匹配','主存容量不足','成本太高','外存太慢'],a:'A',
+why:'CPU 太快、主存太慢，中间垫一层小而快的 Cache 把差距抹平。容量问题交给“主存—辅存”那一层。',
+trap:'两个层次的分工必考：Cache—主存管速度，主存—辅存管容量。'},
+{id:'c26',t:'c',kp:'k5',lv:1,q:'Cache 的命中率是指（ ）。',o:['访问 Cache 命中的次数占总访问次数的比例','Cache 容量占主存容量的比例','Cache 速度与主存速度之比','主存容量与 Cache 容量之比'],a:'A',
+why:'H = Nc/(Nc+Nm)。做题时先把命中次数和未命中次数分别加总。',
+trap:'它是“次数之比”，不是容量或速度之比。'},
+{id:'c27',t:'c',kp:'k4',lv:2,q:'主存—辅存层次的存储管理由（ ）共同实现。',o:['硬件和操作系统','只有硬件','只有软件','用户程序自己'],a:'A',
+why:'地址转换有硬件参与（页表基址寄存器、TLB），缺页了要操作系统去把页调进来，两边配合。',
+trap:'和 Cache—主存（纯硬件、对程序员透明）区分开。'},
+{id:'c28',t:'c',kp:'k6',lv:1,q:'处理数组（循环访问一串连续数据）最适合采用的寻址方式是（ ）。',o:['立即寻址','变址寻址','直接寻址','相对寻址'],a:'B',
+why:'变址寄存器就当“下标”用，基地址加偏移拼出每个元素的地址；循环里只要把变址寄存器加 1，一条指令就能走遍整个数组。',
+trap:'相对寻址是给“跳转”用的，基址寻址是给“程序搬家”用的，别混。'},
+{id:'c29',t:'c',kp:'k6',lv:1,q:'采用基址寻址方式的指令，其操作数有效地址 EA 等于（ ）。',o:['(PC)+偏移量','(变址寄存器)+偏移量','(基址寄存器)+偏移量','偏移量本身'],a:'C',
+why:'EA=(RB)+D。基址寄存器由操作系统给（整个程序装到哪儿了），偏移量写在指令里（程序内部的相对位置）。这样程序换个地方装，不用改指令，这就是“可重定位”。',
+trap:'用户程序无权改基址寄存器的值，那是系统权限。'},
+{id:'c30',t:'c',kp:'k6',lv:1,q:'间接寻址方式中，操作数的有效地址存放在（ ）。',o:['指令地址码字段所指的主存单元中','通用寄存器中','指令本身中','累加器中'],a:'A',
+why:'地址码给的是“存地址的那个格子的门牌”，要先读一次内存才拿到真地址，再读一次才拿到数据——两次访存，所以慢，但可以随时换指向。',
+trap:'只访存一次的，是直接寻址。'},
+{id:'c31',t:'c',kp:'k6',lv:2,q:'一条指令通常由（ ）两部分组成。',o:['操作码和地址码','符号和数值','阶码和尾数','数据和控制'],a:'A',
+why:'操作码说“干什么”，地址码说“对谁干”（还可能带寻址方式位）。',
+trap:'“阶码+尾数”是浮点数的说法，别串。'},
+{id:'c32',t:'c',kp:'k7',lv:1,q:'CPU 中存放当前正在执行的指令的寄存器是（ ）。',o:['PC','MAR','IR','MDR'],a:'C',
+why:'IR 就是 Instruction Register，取来的指令往这儿一摆，等译码器读。',
+trap:'PC 存的是“下一条指令的地址”，不是指令内容。'},
+{id:'c33',t:'c',kp:'k7',lv:1,q:'CPU 中用来存放下一条要执行指令地址的寄存器是（ ）。',o:['程序计数器 PC','指令寄存器 IR','存储器地址寄存器 MAR','存储器数据寄存器 MDR'],a:'A',
+why:'每取完一条指令 PC 自动加上指令长度，程序就能一条接一条往下走；碰上转移指令，PC 被改成目标地址，程序就跳过去了。',
+trap:'一句话区分：PC 存地址，IR 存内容。'},
+{id:'c34',t:'c',kp:'k7',lv:1,q:'CPU 中控制器的主要功能是（ ）。',o:['完成算术逻辑运算','产生并发出微操作命令序列','存放中间结果','在主存与外设间传数据'],a:'B',
+why:'控制器负责取指、译码、按节拍发出一串控制信号，指挥各部件按时动作。具体的加减乘除是运算器干的。',
+trap:'“完成算术逻辑运算”是运算器的活。'},
+{id:'c35',t:'c',kp:'k7',lv:1,star:true,q:'CPU 中的运算器主要由（ ）组成。',o:['ALU、累加器、寄存器','PC、IR','控制器、时序发生器','MAR、MDR'],a:'A',
+why:'运算器 = ALU（真干活的）+ 累加器（放一个操作数和结果）+ 通用寄存器组（暂存）+ 状态寄存器（存进位、溢出这些标志）。PC、IR、时序发生器归控制器；MAR、MDR 是 CPU 跟主存打交道的门口。',
+trap:'这题本质在考“哪些部件归哪边”，别看见“寄存器”三个字就都往运算器里塞。'},
+{id:'c36',t:'c',kp:'k7',lv:1,q:'指令周期、机器周期、时钟周期三者的包含关系是（ ）。',o:['时钟周期 ⊂ 机器周期 ⊂ 指令周期','机器周期 ⊂ 时钟周期 ⊂ 指令周期','指令周期 ⊂ 机器周期 ⊂ 时钟周期','三者相等'],a:'A',
+why:'时钟周期是最小一拍；几拍凑成一个机器周期（干完一次访存这种基本动作）；几个机器周期才凑成一条指令的完整周期（取指 + 执行）。',
+trap:'一定是“大的包小的”，别写反。'},
+{id:'c37',t:'c',kp:'k7',lv:1,q:'与微程序控制器相比，组合逻辑（硬布线）控制器的主要优点是（ ）。',o:['结构规整、设计简便','执行速度快','便于修改扩展','功耗更低'],a:'B',
+why:'硬布线是拿门电路把控制信号“焊”出来，一步到位；微程序每条机器指令都得去控制存储器里连读好几条微指令，慢一拍。',
+trap:'反过来记：微程序的优点是规整、好改好扩；硬布线的缺点是设计复杂、改不动。'},
+{id:'c38',t:'c',kp:'k7',lv:2,q:'微程序控制的基本思想是（ ）。',o:['把机器指令执行过程分解为微操作，编成微指令存进控制存储器','用组合电路直接产生控制信号','用软件程序去控制硬件','用微程序彻底替代硬件'],a:'A',
+why:'一条机器指令 → 一段微程序 → 若干条微指令 → 每条微指令里装着若干个能同时做的微操作。等于用“存起来的命令”替代“焊死的电路”。',
+trap:'一条微指令 ≠ 一个微操作，是一条微指令包着好几个微操作。'},
+{id:'c39',t:'c',kp:'k8',lv:1,q:'关于总线，下列说法正确的是（ ）。',o:['总线是各部件共享的传输介质','同一时刻可以有多个部件同时发送信息','总线带宽就是最高工作频率','各部件之间要两两单独连线'],a:'A',
+why:'一组线大家共用，同一时刻只能一个发、可以多个收。',
+trap:'带宽 ≠ 频率，中间还要乘“每个周期传多少字节”。'},
+{id:'c40',t:'c',kp:'k8',lv:1,q:'系统总线中，（ ）是单向传输的，（ ）是双向的。',o:['地址总线单向，数据总线双向','数据总线单向，地址总线双向','两者都单向','两者都双向'],a:'A',
+why:'地址只能由主控方发出去（CPU 说“我要哪一格”），数据既读进来也写出去，所以双向。',
+trap:'控制总线大体单向，个别应答线可双向，别绝对化。'},
+{id:'c41',t:'c',kp:'k8',lv:1,q:'总线的同步通信方式中，数据传送由统一的（ ）定时。',o:['时钟信号','请求信号','应答信号','中断信号'],a:'A',
+why:'同步 = 大家听同一个时钟打拍子，快，但节拍必须按最慢的那个部件来定；异步 = 靠请求/应答握手，灵活但慢。',
+trap:'判断题爱写“异步通信由统一时钟定时”，那是错的。'},
+{id:'c42',t:'c',kp:'k9',lv:1,star:true,q:'CPU 响应中断需要满足的条件不包括（ ）。',o:['中断源有中断请求','CPU 开中断','一条指令执行完毕','CPU 正处于空闲等待状态'],a:'D',
+why:'中断的意义恰恰是“CPU 正在忙着干活时也能被打断”：只要有请求、中断允许位开着、手上这条指令做完，就能响应。空闲不空闲跟能不能响应没关系。',
+trap:'这题错得最多，记住“空闲”从来不是响应条件。'},
+{id:'c43',t:'c',kp:'k9',lv:1,star:true,q:'DMA 控制器与 CPU 共享主存的三种方式不包括（ ）。',o:['停止 CPU 访问','周期挪用（周期窃取）','交替访问','串行排队'],a:'D',
+why:'三种是：停止 CPU 访存（DMA 独占，简单但 CPU 停摆）、周期挪用（DMA 只在 CPU 不访存的空档抢一个周期）、交替访问（按时间片轮流给）。',
+trap:'“串行排队”是编出来的干扰项，根本没这个说法。'},
+{id:'c44',t:'c',kp:'k9',lv:1,q:'中断向量与中断向量地址的关系是（ ）。',o:['两者是同一个概念','中断向量是入口地址，中断向量地址是存放该入口地址的单元地址','中断向量地址是入口地址，中断向量是存放它的单元','两者都是中断返回地址'],a:'B',
+why:'向量 = 服务程序从哪儿开始（一个地址值）；向量地址 = 这个地址值放在内存哪一格。好比：向量是你家的门牌号，向量地址是通讯录上记这个门牌号的那一行。',
+trap:'两句话一颠倒就是错的，考试专挖这个。'},
+{id:'c45',t:'c',kp:'k9',lv:2,q:'中断处理过程中，保存断点（PC 压栈）发生在（ ）。',o:['中断响应阶段','保护现场阶段','执行服务程序阶段','恢复现场阶段'],a:'A',
+why:'响应中断时硬件自动干三件事（叫中断隐指令）：关中断、保存断点 PC、找到服务程序入口。之后才是软件在服务程序里“保护现场”（存通用寄存器）。',
+trap:'断点（PC）是硬件在响应阶段存的；现场（通用寄存器）是软件在服务程序里存的。'},
+{id:'c46',t:'c',kp:'k9',lv:2,q:'适合高速外设（如磁盘）大批量数据传送的方式是（ ）。',o:['DMA 方式','程序查询方式','中断方式','无条件传送'],a:'A',
+why:'中断每传一个字节就要进一次中断，太碎；DMA 一次搬一整块，CPU 只在开头下命令、结尾收通知。',
+trap:'程序查询最惨，CPU 全程死等。'},
+{id:'c47',t:'c',kp:'k9',lv:1,q:'DMA 方式中数据传送的路径是（ ）。',o:['数据必须经过 CPU 的寄存器','数据在主存与外设之间直接传送，不经过 CPU','数据必须先放进 Cache','只能传控制信号'],a:'B',
+why:'DMA 控制器拿到总线控制权后自己搬数据，CPU 同时干别的活，最后收个中断通知。',
+trap:'中断方式才是每个数据都要经过 CPU 寄存器。'},
+/* ---------- 填空 ---------- */
+{id:'f1',t:'f',kp:'k1',lv:1,q:'计算机硬件系统由运算器、控制器、______、输入设备和输出设备五大部件组成。',a:'存储器',why:'运、控、存、入、出，缺的就是存储器。',trap:'别写“主存”，主存只是存储器的一部分。'},
+{id:'f2',t:'f',kp:'k1',lv:1,star:true,q:'计算机软件通常分为系统软件和______两大类。',a:'应用软件',accept:['应用软件','应用'],why:'系统软件自己用（操作系统、编译程序），应用软件给业务用（浏览器、办公软件）。',trap:'这题你空着没写，属于白送分的题，先记这一句。'},
+{id:'f3',t:'f',kp:'k1',lv:1,star:true,q:'把程序和数据一起事先写入存储器、由计算机自动逐条取出执行的思想，称为______。',a:'存储程序',why:'就是“存储程序”原理，冯·诺依曼的核心。',trap:'注意是“存储”程序，不是“存储数据”。'},
+{id:'f4',t:'f',kp:'k1',lv:1,star:true,q:'运算器和控制器合在一起称为______。',a:'中央处理器（CPU）',accept:['中央处理器','CPU','中央处理器cpu','cpu','中央处理机'],why:'运算器干活，控制器指挥，两个加起来就是 CPU。',trap:'写“CPU”三个字母也给分，别空着。'},
+{id:'f5',t:'f',kp:'k1',lv:1,star:true,q:'计算机五级层次结构中，最靠近硬件、由硬件直接执行微指令的是______级。',a:'微程序设计',accept:['微程序设计','微程序'],why:'再往下没有软件了，是电路在动。',trap:'别写“机器语言级”，那是程序员视角的最底层。'},
+{id:'f6',t:'f',kp:'k2',lv:1,star:true,q:'字长为 8 位，若 [x]补 = 10100110，则真值 x = ______（十进制）。',a:'-90',accept:['-90','－90'],why:'速算：当无符号数看是 166，166-256=-90。验算：90=01011010，取反 10100101，加 1 得 10100110，对。',trap:'这题你跳过了。看到首位是 1 就先想“减去 256”。'},
+{id:'f7',t:'f',kp:'k2',lv:1,q:'8 位定点整数，[-39]补 = ______（用 8 位二进制表示）。',a:'11011001',accept:['11011001','1101 1001'],why:'39=00100111，取反 11011000，加 1 得 11011001。验算：217-256=-39。',trap:'最后那步加 1 最容易忘。'},
+{id:'f8',t:'f',kp:'k2',lv:1,q:'8 位补码整数所能表示的最大正数是 ______（十进制）。',a:'+127',accept:['+127','127','＋127'],why:'01111111=127。补码是“两头不对称”的：最小 -128，最大 +127。',trap:'别写 +128，那是溢出了。'},
+{id:'f9',t:'f',kp:'k3',lv:1,q:'IEEE754 单精度浮点数由 1 位符号、8 位阶码和______位尾数组成。',a:'23',accept:['23','23位'],why:'1+8+23=32 位。尾数隐藏了最高位的 1，所以实际有效位是 24 位。',trap:'问“有效位”时答 24，问“尾数位”时答 23。'},
+{id:'f10',t:'f',kp:'k2',lv:2,q:'变形补码运算结果双符号位为 10 时，表示发生______溢出。',a:'负',accept:['负','负溢','负溢出'],why:'01 正溢，10 负溢。',trap:'记“0 在前是正溢，1 在前是负溢”。'},
+{id:'f11',t:'f',kp:'k4',lv:1,q:'动态 RAM 依靠______上存储的电荷来保存信息，因此需要定时刷新。',a:'电容',accept:['电容','栅极电容','MOS管栅极电容'],why:'一个电容存 1 bit，会漏电，所以要按行刷新。',trap:'靠触发器的是静态 RAM（SRAM）。'},
+{id:'f12',t:'f',kp:'k4',lv:1,q:'主存容量为 256K，则其地址线位数为______根。',a:'18',accept:['18','18根'],why:'2¹⁸=256K。看到 1K=2¹⁰、1M=2²⁰ 就会秒算。',trap:'别把 256K 当成 256 去算 8 根。'},
+{id:'f13',t:'f',kp:'k5',lv:2,q:'存储器进行字扩展时，用主存地址的高位经______译码后产生片选信号。',a:'译码器',accept:['译码器','地址译码器'],why:'高位地址决定“选哪一片”，所以要先译码变成片选信号。',trap:'位扩展不用译码器，各片共用同一个片选。'},
+{id:'f14',t:'f',kp:'k5',lv:1,q:'Cache 的命中率 H = ______（用 Nc、Nm 表示）。',a:'Nc/(Nc+Nm)',accept:['Nc/(Nc+Nm)','nc/(nc+nm)','Nc÷(Nc+Nm)'],why:'命中次数 ÷ 总访问次数。',trap:'分母是总次数，不是只有 Cache 的次数。'},
+{id:'f15',t:'f',kp:'k5',lv:1,q:'Cache—主存系统的平均访问时间 Ta = H×Tc + ______。',a:'(1-H)×Tm',accept:['(1-H)×Tm','(1-h)×tm','(1-H)Tm'],why:'命中走 Cache，没命中走主存，按概率加权。',trap:'注意是 (1-H) 乘主存周期。'},
+{id:'f16',t:'f',kp:'k6',lv:1,q:'相对寻址的有效地址 EA = ______（用 PC、D 表示）。',a:'(PC)+D',accept:['(PC)+D','(pc)+d','PC+D'],why:'以当前 PC 为基准，加上偏移量。条件转移、跳转都用它。',trap:'这里的 PC 指的是“下一条指令的地址”，算偏移时别忘了减指令长度。'},
+{id:'f17',t:'f',kp:'k6',lv:1,q:'流水线中，若流水段数为 k、每段时间为 Δt，连续执行 n 条指令的总时间为______。',a:'(k+n-1)Δt',accept:['(k+n-1)Δt','(k+n-1)δt','(k+n-1)*Δt'],why:'第一条要装满 k 段（k 个 Δt），后面每条只要再补 1 个 Δt，共 n-1 条。',trap:'别写成 n×k×Δt，那是顺序执行的时间。'},
+{id:'f18',t:'f',kp:'k9',lv:1,q:'中断向量是中断服务程序的______。',a:'入口地址',accept:['入口地址','首地址','起始地址'],why:'向量 = 服务程序从哪儿开始；向量地址 = 这个入口地址存在哪一格。',trap:'别写成“向量地址”，两个概念一颠倒就错。'},
+/* ---------- 判断 ---------- */
+{id:'j1',t:'j',kp:'k1',lv:1,star:true,q:'冯·诺依曼计算机把要执行的程序事先写入存储器，运行时自动逐条取出指令执行，无需人工干预。',a:true,why:'这就是“存储程序 + 自动执行”，是现代计算机能自己跑起来的前提。',trap:'“无需人工干预”是关键，不是错在“事先写入”。'},
+{id:'j2',t:'j',kp:'k1',lv:1,star:true,q:'现代计算机以运算器为中心。',a:false,why:'早期以运算器为中心，现代以存储器为中心。数据可以直接在内存和外设间流动，不必都挤过运算器。',trap:'这个点在选择题里你也踩过（选了“运算器”）。一句话：早期看运算器，现代看存储器。'},
+{id:'j3',t:'j',kp:'k1',lv:2,q:'系统软件是直接为用户解决某一具体应用问题而编写的程序。',a:false,why:'那是应用软件。系统软件是管理机器、给上层提供运行环境的（操作系统、编译程序）。',trap:'“具体应用问题”这五个字一出现，基本就是在说应用软件。'},
+{id:'j4',t:'j',kp:'k2',lv:1,star:true,q:'一个 8 位字长的机器数，用原码表示时能表示的最小负数是 -127。',a:true,why:'原码是“1 位符号 + 7 位绝对值”，绝对值最大 1111111=127，所以最小是 -1111111=-127。原码还有 +0(00000000) 和 -0(10000000) 两种写法，白白浪费一个编码。',trap:'这题你判成“错”了。原码最小 -127、补码最小 -128，这两个数必须分清。'},
+{id:'j5',t:'j',kp:'k2',lv:1,q:'8 位补码整数能表示的最大正数是 +128。',a:false,why:'最大是 +127（01111111）。+128 已经超出 8 位补码的正数范围，会变成 -128。',trap:'“最小能到 -128、最大只到 +127”，一正一负不对称，这是补码的特点。'},
+{id:'j6',t:'j',kp:'k3',lv:1,star:true,q:'浮点数的表示精度主要由阶码的位数决定。',a:false,why:'精度看尾数位数，范围才看阶码位数。',trap:'这题你和“范围由谁决定”正好答反了，成对记：尾数精度、阶码范围。'},
+{id:'j7',t:'j',kp:'k3',lv:1,q:'IEEE754 单精度浮点数的阶码采用移码表示，偏置值为 128。',a:false,why:'偏置是 127。E = e + 127。',trap:'偏置 128 是把它和“8 位移码的偏移量”搞混了（IEEE754 特意用 127）。'},
+{id:'j8',t:'j',kp:'k2',lv:2,q:'用变形补码运算时，若结果的两个符号位不同，则一定发生了溢出。',a:true,why:'00、11 是正常，01、10 都是溢出。',trap:'“不同就溢出”这句是对的，但要能说出 01 正、10 负。'},
+{id:'j9',t:'j',kp:'k4',lv:1,q:'静态 RAM 是靠 MOS 管栅极电容上的电荷来保存信息的。',a:false,why:'靠电容的是 DRAM；SRAM 靠触发器（双稳态电路），所以不用刷新。',trap:'这两个原理互换是最高频的判断题陷阱。'},
+{id:'j10',t:'j',kp:'k5',lv:1,star:true,q:'用户程序员在编写应用程序时，可以像使用主存一样直接控制 Cache。',a:false,why:'Cache 对程序员是透明的——你根本不知道数据在不在 Cache 里，也管不了。映射、替换全由硬件做。',trap:'这题你答错成“可见/可控”了。透明 = 看不见、不用管。'},
+{id:'j11',t:'j',kp:'k4',lv:2,q:'主存—辅存这一层次的地址映射与调度，需要硬件和操作系统共同配合才能实现。',a:true,why:'地址转换有硬件（页表、TLB），缺页调页要操作系统，两边配合。',trap:'和“Cache—主存纯硬件”区分开。'},
+{id:'j12',t:'j',kp:'k4',lv:2,q:'存储器的字长不变时，容量扩大一倍，地址线需要增加一根。',a:true,why:'容量翻倍 = 单元数翻倍 = 地址多 1 位（2 的指数加 1）。',trap:'增加的是地址线，不是数据线。'},
+{id:'j13',t:'j',kp:'k6',lv:1,q:'在直接寻址方式中，指令的地址码字段给出的是操作数本身。',a:false,why:'直接寻址给的是操作数的地址（EA=D），还要再访存一次才拿到数。',trap:'给操作数本身的是立即寻址。'},
+{id:'j14',t:'j',kp:'k6',lv:1,q:'立即寻址方式下，操作数就在指令中，取出指令即可得到操作数。',a:true,why:'不用再访存，速度最快，代价是能表示的数范围小（受地址码字段位数限制）。',trap:'“不必再访问主存”是它的最大卖点。'},
+{id:'j15',t:'j',kp:'k8',lv:1,q:'某时刻总线上允许有多个部件同时向总线发送数据。',a:false,why:'同一时刻只能有一个发送者，否则信号打架；但允许多个接收者同时接收。',trap:'“一发多收”是对的，“多发”是错的。'},
+{id:'j16',t:'j',kp:'k8',lv:1,q:'异步通信方式中，数据传送由统一的时钟信号定时。',a:false,why:'异步靠请求/应答握手，没有统一时钟；同步才靠统一时钟。',trap:'这题颠倒一下就变成正确句，别被绕进去。'},
+{id:'j17',t:'j',kp:'k9',lv:2,q:'中断屏蔽字的作用是屏蔽掉优先级较高的中断请求。',a:false,why:'屏蔽字屏蔽的是“同级和更低级”的请求，不能屏蔽更高级的——高优先级永远能打断你。',trap:'如果屏蔽字能屏蔽更高级，优先级机制就废了。'},
+{id:'j18',t:'j',kp:'k7',lv:1,q:'微程序控制器的执行速度比硬布线控制器快。',a:false,why:'微程序每条机器指令都要连读好几条微指令，比硬布线的门电路直出慢。',trap:'微程序的强项是“规整、好改好扩”，不是速度。'},
+{id:'j19',t:'j',kp:'k7',lv:2,q:'流水线方式下，指令条数越多，加速比越接近流水段数 k。',a:true,why:'S = nkΔt/[(k+n-1)Δt]，n→∞ 时 S→k。原因是“装填/排空”的固定开销被摊薄了。',trap:'理想上限就是 k，永远不会超过 k。'},
+/* ---------- 简答 ---------- */
+{id:'s1',t:'s',kp:'k1',lv:1,star:true,q:'什么是计算机的硬件系统和软件系统？两者是什么关系？',a:'硬件系统 = 五大部件（运算器、控制器、存储器、输入设备、输出设备），是看得见摸得着的物理实体。\n软件系统 = 系统软件（操作系统、编译程序等）+ 应用软件（浏览器、办公软件等）。\n关系：相互依存、缺一不可。硬件是基础（提供干活的能力），软件是灵魂（决定干什么、怎么干）；没有软件的硬件叫“裸机”，什么也干不了；没有硬件的软件没有落脚点。',why:'答题就按“是什么 → 分几类 → 什么关系”三段走，最后补一句“裸机”能加分。',trap:'别把“软件是灵魂”写成“软件更重要”，硬件软件是依存关系，不分高低。'},
+{id:'s2',t:'s',kp:'k1',lv:1,q:'简述计算机系统的五级层次结构，并说明分层有什么好处。',a:'自下而上：微程序设计级 → 机器语言级 → 操作系统级 → 汇编语言级 → 高级语言级。\n好处：每一层只对上一层提供接口、只使用下一层的功能，上层不必了解下层细节；便于设计、调试、移植和维护，也让同一份程序能跑在不同机器上（靠下层去适配）。',why:'五级顺序必须背准，“微程序”在最底。',trap:'常见错：把“操作系统级”放到最上面。它在汇编语言级下面。'},
+{id:'s3',t:'s',kp:'k1',lv:1,q:'简述计算机硬件五大部件各自的作用。',a:'运算器：完成算术运算和逻辑运算。\n控制器：取指令、分析指令、产生时序和微操作命令序列，指挥全机。\n存储器：存放程序和数据。\n输入设备：把外部信息转换成机器能识别的形式送进主机。\n输出设备：把处理结果转换成人能识别的形式送出。',why:'一条一件事，五句话写完就是满分。',trap:'不要把“运算器”写成“CPU”，CPU 是运算器+控制器。'},
+{id:'s4',t:'s',kp:'k2',lv:1,star:true,q:'简述原码、反码、补码的定义及三者关系，并说明补码的优点。',a:'原码：1 位符号位（0 正 1 负）+ 数值的绝对值。\n反码：正数同原码；负数符号位不变，数值位逐位取反。\n补码：正数同原码；负数 = 反码末位加 1。\n关系：正数三者完全相同；负数三者各不相同；补码与反码互为“取反加 1”。\n补码优点：① 0 只有唯一编码，不像原码有 +0/-0 两个；② 减法可以转成加法，符号位能一起参与运算，运算器只要一个加法器；③ 比原码多表示一个最小负数。',why:'“正数相同、负数不同、补码=反码+1”这三句是骨架，优点背 3 条。',trap:'“求补码要取反加 1”只对负数成立，正数直接照抄。'},
+{id:'s5',t:'s',kp:'k3',lv:1,star:true,q:'简述浮点加减运算的步骤，并说明如何判断溢出。',a:'五步：① 对阶——求阶差，小阶向大阶看齐，阶小的数尾数右移、阶码加 1；② 尾数加减；③ 规格化——结果尾数必须形如 1.xxx（或 0.1xxx，看约定）；④ 舍入——右移丢掉的位置按 0 舍 1 入等规则处理；⑤ 溢出判断——阶码超出表示范围即溢出（阶码上溢要停机处理，下溢当 0）。',why:'顺序不能乱：对阶一定在加减之前，判溢出一定在最后。',trap:'“对阶”不是把小数点对齐了事，本质是把阶码变成一样。'},
+{id:'s6',t:'s',kp:'k4',lv:1,q:'简述计算机的存储层次结构，说明 Cache—主存、主存—辅存各解决什么问题，并说明局部性原理。',a:'层次（从快到慢、从小到大）：寄存器 → Cache → 主存 → 辅存。\nCache—主存：解决 CPU 与主存速度不匹配，全部由硬件实现，对程序员透明。\n主存—辅存：解决主存容量不足（虚拟存储），由硬件 + 操作系统共同实现。\n局部性原理：时间局部性——刚访问过的单元不久还会被访问（循环、反复用的变量）；空间局部性——相邻地址很可能接着被访问（数组、顺序执行的代码）。正因为访问集中在小范围，把这一小块放进快而小的 Cache 才有效，这就是 Cache 能提速的根本依据。',why:'一句“速度找 Cache、容量找虚存”就能记住分工。',trap:'别把 Cache 说成“扩大主存容量”，它只是让访问看起来更快。'},
+{id:'s7',t:'s',kp:'k4',lv:1,q:'比较 SRAM 与 DRAM 的异同，并说明各用在什么地方。',a:'相同：都是半导体随机存储器（RAM），可读可写，掉电后信息丢失。\n不同：\n· 存储原理：SRAM 用触发器（双稳态电路）；DRAM 用电容存电荷。\n· 刷新：SRAM 不需要；DRAM 必须定时刷新（按行）。\n· 速度/集成度/价格：SRAM 快、集成度低、贵；DRAM 较慢、集成度高、便宜。\n用途：SRAM 做 Cache；DRAM 做主存。',why:'四行对比 + 一句用途，简答就完整了。',trap:'“都需要刷新”“都不需要刷新”都错，只有 DRAM 要。'},
+{id:'s8',t:'s',kp:'k5',lv:1,q:'简述 Cache 的三种地址映射方式及其特点。',a:'直接映射：主存块只能装入 Cache 中固定的一行（块号 mod 行数）。硬件最简单、成本最低，但冲突多、命中率最低。\n全相联映射：主存块可装入任意一行。命中率最高、最灵活，但要并行比较所有行标记，比较器多、成本最高。\n组相联映射：组间用直接映射、组内用全相联。是前两者的折中，兼顾成本与命中率，实际系统最常用。',why:'记“直接—固定—最省”“全相联—任意—最贵”“组相联—折中”。',trap:'命中率高低与硬件复杂度正好相反，别答成“又简单又命中率高”。'},
+{id:'s9',t:'s',kp:'k5',lv:1,q:'什么是存储器的字扩展和位扩展？各怎么实现？',a:'字扩展：增加存储单元的数量（扩大容量），字长不变。做法：高位地址经译码器产生片选信号，各芯片数据线并联、共用低位地址线。\n位扩展：增加每个单元的位数（扩大字长），容量不变。做法：各芯片地址线、片选线全部并联，数据线分别接不同的数据位。\n实际系统常常两者同时用：先位扩展凑够字长，再字扩展凑够容量。',why:'一句话区分：字扩展动“选哪片”，位扩展动“哪位接哪片”。',trap:'片选信号的来源是高位地址，不是低位。'},
+{id:'s10',t:'s',kp:'k6',lv:1,star:true,q:'写出常见寻址方式的有效地址 EA（或操作数位置），并说明典型用途。',a:'立即寻址：操作数就在指令中，取指即得，不用访存。用于常数。\n直接寻址：EA = D（地址码就是地址），访存一次。\n间接寻址：EA = (D)，访存两次，可灵活改指向。\n寄存器寻址：操作数在通用寄存器中，最快。\n寄存器间接寻址：EA = (R)，地址在寄存器里。\n变址寻址：EA = (RX) + D。用于数组、循环（RX 当下标，可自增）。\n相对寻址：EA = (PC) + D。用于条件转移、程序跳转（位置无关）。\n基址寻址：EA = (RB) + D。用于程序重定位、多道程序（基址由系统给）。',why:'这一题是简答送分题，八个 EA 写出来就够；再补一句“数组用变址、重定位用基址、转移用相对”。',trap:'相对寻址里的 PC 指下一条指令地址，算偏移时容易漏减指令长度。'},
+{id:'s11',t:'s',kp:'k7',lv:1,q:'比较硬布线控制器与微程序控制器的优缺点。',a:'硬布线（组合逻辑）控制器：用门电路直接产生控制信号。优点是速度快、可靠性高；缺点是设计复杂、一旦做好就难以修改和扩展，只适合固定指令集。\n微程序控制器：把微操作编成微指令存在控制存储器里。优点是规整、易于设计、修改和扩充（改微程序就行）；缺点是每条机器指令要多次读控制存储器，速度慢。\n结论：追求速度用硬布线（RISC 常用），追求灵活、指令复杂用微程序（CISC 常用）。',why:'一条对比线：速度 vs 灵活。',trap:'“速度快”永远是硬布线，“易修改”永远是微程序。'},
+{id:'s12',t:'s',kp:'k9',lv:1,q:'简述中断处理的全过程，并说明中断向量与中断向量地址的区别。',a:'过程：中断请求 → 中断判优（选优先级最高的）→ 中断响应（硬件自动完成“中断隐指令”：关中断、保存断点 PC、形成服务程序入口）→ 保护现场（软件保存通用寄存器和状态）→ 执行中断服务程序 → 恢复现场、开中断 → 中断返回。\n区别：中断向量 = 中断服务程序的入口地址（一个地址值）；中断向量地址 = 存放这个入口地址的存储单元地址（一个单元编号）。入口地址可由硬件向量法或软件查询法获得。',why:'过程按“请求—判优—响应—保护—服务—恢复—返回”七步背，最稳。',trap:'“保存断点在响应阶段、保护现场在服务程序里”这一句常被考。'},
+{id:'s13',t:'s',kp:'k9',lv:1,q:'比较程序查询、中断、DMA 三种 I/O 方式。',a:'程序查询：CPU 反复读外设状态，直到就绪才传送。最简单，但 CPU 全程死等，CPU 与外设完全串行，效率最低。\n中断：外设就绪后主动发请求，CPU 响应后执行服务程序传送。CPU 与外设可并行，但每传一个数据都要进出一次中断，开销大，适合低速、零星的数据。\nDMA：由 DMA 控制器接管总线，数据在主存与外设间直接成块传送，不经过 CPU。传送前 CPU 预置起始地址、字数和方向，传完由 DMA 发中断通知。适合磁盘等高速、大批量设备。',why:'按“效率、CPU 参与程度、适用场合”三个维度对比，最清晰。',trap:'DMA 不是“不需要 CPU”，而是“开始和结束要 CPU，中间不用”。'},
+/* ---------- 计算 ---------- */
+{id:'k1',t:'k',kp:'k2',lv:1,star:true,q:'x=-35，y=+20，字长 8 位。求 [x+y]补、[x-y]补，并判断是否溢出。',a:'[x]补 = 11011101（35=00100011，取反 11011100，加 1）\n[y]补 = 00010100　[-y]补 = 11101100\n① [x+y]补 = 11011101 + 00010100 = 11110001 = -15（异号相加，一定不溢出）\n② [x-y]补 = [x]补 + [-y]补 = 11011101 + 11101100 = (1)11001001 = 11001001 = -55（两个负数相加，两进位都是 1，无溢出）\n结论：均不溢出。',why:'先转补码，减法变加法（加 [-y]补），最后用“两进位是否相同”判溢出。',trap:'求 [-y]补 不是把 [y]补 的符号位改一下，要对整个 [y]补 取反加 1。'},
+{id:'k2',t:'k',kp:'k2',lv:1,q:'双符号位、数值 5 位：x=+01101，y=-10011。求 [x-y]补 并判断溢出。',a:'[x]补 = 00 01101（+13）\n[y]补 = 11 01101（-19，即 32-19=13 的补码形式）\n[-y]补 = 00 10011（+19）\n[x-y]补 = 00 01101 + 00 10011 = 01 00000\n双符号位 01 → 正溢出。校验：13-(-19)=32，超出 5 位补码范围 -16～+15，确实溢出。',why:'双符号位法最适合判溢出，算完直接看前两位。',trap:'两个正数相加得到 01 就是正溢，别还接着往下算真值。'},
+{id:'k3',t:'k',kp:'k5',lv:1,star:true,q:'主存容量 256K×16 位，用 64K×8 位的 SRAM 芯片组成。求芯片数、地址线位数、扩展方法。',a:'片数 = (256K/64K) × (16/8) = 4 × 2 = 8 片。\n主存地址线：2¹⁸ = 256K → 18 根；芯片地址线：2¹⁶ = 64K → 16 根。\n扩展方法：先位扩展（每 2 片并联成 16 位一组），再字扩展（4 组）。\n片选：用高位地址 A17A16 经 2-4 译码器产生 4 个片选信号，分别接 4 组。',why:'万能公式：片数 =（总容量 ÷ 单片容量）×（总字长 ÷ 单片字长）。',trap:'地址线要分别算“主存”和“芯片”两个，别只算一个就完事。'},
+{id:'k4',t:'k',kp:'k5',lv:1,q:'某机地址线 16 根、数据线 8 位，用 4K×4 位芯片组成主存。求片数与片选地址线数。',a:'存储单元数 = 2¹⁶ = 64K。\n片数 = (64K/4K) × (8/4) = 16 × 2 = 32 片。\n片内地址线 = 12 根（2¹²=4K）。\n片选地址线 = 16 - 12 = 4 根，可产生 2⁴ = 16 组片选。',why:'片内地址线由单片容量定，剩下的高位全部做片选。',trap:'32 片是 16 组×2 片，片选是 16 组，不是 32 组。'},
+{id:'k5',t:'k',kp:'k5',lv:1,star:true,q:'Cache 访问 4500 次、主存访问 500 次，Tc=30ns，Tm=180ns。求命中率 H、效率 e、平均访问时间 Ta。',a:'总访问次数 = 4500+500 = 5000\nH = 4500/5000 = 0.9\nTa = H·Tc + (1-H)·Tm = 0.9×30 + 0.1×180 = 27 + 18 = 45ns\ne = Tc/Ta = 30/45 ≈ 66.7%',why:'先求 H，再代 Ta 公式，e 一定是 Tc/Ta。',trap:'Ta 别写成 (Tc+Tm)/2，那是完全不命中/命中各一半的情况。'},
+{id:'k6',t:'k',kp:'k3',lv:1,star:true,q:'把 +7/8 编成 IEEE754 单精度浮点数的 32 位格式。',a:'7/8 = 0.111B = 1.11 × 2⁻¹\nS = 0（正数）\nE = e + 127 = -1 + 127 = 126 = 0111 1110\nM = 11 后面补 0 到 23 位 = 11000000000000000000000\n结果：0 01111110 11000000000000000000000',why:'三步：转成 1.xxx×2^e 的规格化形式 → 算 E=e+127 → 小数点后的小数部分填进 23 位。',trap:'隐藏最高位的 1 不写进去；只写小数点后面的“11”。'},
+{id:'k7',t:'k',kp:'k3',lv:1,q:'已知 IEEE754 单精度数 0 01111100 11000000000000000000000，求真值。',a:'S = 0 → 正数\nE = 01111100 = 124 → e = 124 - 127 = -3\n尾数 = 1.11（补上隐藏的 1）\n真值 = 1.11 × 2⁻³ = 0.00111B = 7/32 = 0.21875',why:'解码三步：E-127 得阶 → 补上隐藏 1 → 移位相乘。',trap:'别忘隐藏位，尾数不是 0.11 而是 1.11。'},
+{id:'k8',t:'k',kp:'k9',lv:1,star:true,q:'磁盘转速 7200 转/分，每道容量 16KB，平均找道时间 8ms。求平均等待时间、数据传输率、平均存取时间。',a:'7200 转/分 = 120 转/秒，转一圈 = 1/120 s ≈ 8.33ms\n平均等待时间 = 半圈 ≈ 4.17ms\n传输率 = 120 × 16KB = 1920KB/s ≈ 1.88MB/s\n平均存取时间 = 平均找道 + 平均等待 = 8 + 4.17 ≈ 12.17ms',why:'三个公式：等待=半圈、传输率=转速(转/秒)×每道容量、存取=找道+等待。',trap:'“转/分”必须先除 60 换成“转/秒”，这一步最容易漏。'},
+{id:'k9',t:'k',kp:'k7',lv:1,star:true,q:'5 段流水线，每段 Δt=20ns，连续执行 300 条指令。求总时间、顺序执行时间、加速比。',a:'流水线总时间 T = (k+n-1)Δt = (5+300-1)×20 = 304×20 = 6080ns\n顺序执行 T₀ = n·k·Δt = 300×5×20 = 30000ns\n加速比 S = 30000/6080 ≈ 4.93（接近段数 5）',why:'记住两个式子：流水 (k+n-1)Δt，顺序 nkΔt。',trap:'别把 T₀ 算成 n×Δt，那是“不用流水也不重叠”的错算法。'},
+/*Q4*/],kps:[
+{id:'k1',ch:1,title:'冯·诺依曼结构与五级层次',scope:'存储程序、五大部件、以谁为中心、软件分类、层次结构',weak:true,
+teach:[
+'<b>一句话版本：</b>程序和数据都塞进内存，CPU 按地址一条一条取、一条一条执行，全程不用人管。这一句就是“存储程序”。',
+'<b>为什么强调“存进内存”而不是“存在硬盘”：</b>硬盘只是仓库，CPU 的手伸不到那儿；只有装进内存，CPU 才能按地址去拿。你双击一个 Java 程序，本质上就是“仓库里的东西搬进工作台”。',
+'<b>以谁为中心，是随时代变的：</b>早期机器数据少，所有数据都要穿过运算器，运算器是“唯一过道”，所以以运算器为中心；现在内存大、总线强，数据能在内存和外设之间直连，不用再挤过 CPU，于是改成以存储器为中心。<b>考题里出现“现代”，答案就是存储器。</b>',
+'<b>五大部件：</b>运算器（算）、控制器（指挥）、存储器（存）、输入（进）、输出（出）。运算器 + 控制器 = CPU，这是另一层概念，别和五大部件并列。',
+'<b>软件两类：</b>系统软件是“机器自己用的”（操作系统、编译/解释程序、汇编程序、数据库管理系统），应用软件是“业务用的”（浏览器、办公软件、工资管理）。',
+'<b>五级层次从下往上：</b>微程序设计级 → 机器语言级 → 操作系统级 → 汇编语言级 → 高级语言级。最底下是硬件真正在执行的微指令；最上面是你写 C/Java 的地方。'
+],
+analogy:'把计算机想成一家餐厅：<br>· 微程序级 = 后厨的机器设备怎么转；<br>· 机器语言级 = 直接对机器下的原始指令；<br>· 操作系统级 = 店长，管人手、管排班；<br>· 汇编语言级 = 简写代号；<br>· 高级语言级 = 你对着菜单点菜。<br>你点菜（写 Java）不需要懂后厨，这就是分层的好处。',
+exam:'简答就按“是什么—分几类—什么关系”写；层次题要能默写五级顺序并说清“上层不必了解下层细节，便于设计、调试、移植、维护”。',
+traps:['“现代以运算器为中心”——错，那是早期。','“机器语言级是最底层”——错，它下面还有微程序级。','“软件是灵魂所以软件更重要”——错，硬件软件相互依存，缺一不可。','把“寄存器、累加器”当成五大部件——它们只是部件里的零件。']},
+{id:'k2',ch:2,title:'原码 / 反码 / 补码：范围与求真值',scope:'三种编码、负数转换、8 位范围、定点小数范围、溢出',weak:true,
+teach:[
+'<b>三种编码的关系：</b>正数三者完全相同；负数的反码 = 符号位不变、数值位取反；负数的补码 = 反码末位加 1。所以“取反加 1”只对负数成立。',
+'<b>求真值有两招，都要会：</b><br>① 老实法：负数补码 → 取反加 1 得绝对值 → 前面加负号。<br>② 速算法（强烈推荐）：把补码当无符号数算出来，再减去 2ⁿ。8 位就减 256，定点小数（1 位符号+4 位小数，共 5 位）就减 32 再除以 16。<br>例：10000001 → 129-256 = -127；10100110 → 166-256 = -90；1.0101 → (21-32)/16 = -0.6875。',
+'<b>范围为什么“一头多、一头少”：</b>8 位只有 256 个编码。原码用了 +0 和 -0 两个编码表示同一个零，浪费一个，所以只能表示 -127～+127。补码让 0 只占一个编码，省下来的那个给 -128，于是变成 <b>-128～+127</b>。',
+'<b>定点小数（补码）范围：</b>-1 ～ +(1-2⁻⁷)，最小值就是 <b>-1</b>，编码 1.0000000。<b>千万别把整数的 -128～127 硬套到小数上。</b>',
+'<b>补码为什么好用：</b>① 0 唯一，硬件判断简单；② 减法能变加法（5-3 就是 5+(-3)），运算器只做一个加法器；③ 多表示一个最小负数。',
+'<b>判溢出两法：</b>双符号位 00/11 正常、01 正溢、10 负溢；单符号位看“符号位进位”和“最高数值位进位”，相同不溢、不同则溢。'
+],
+analogy:'补码像“欠债记账”：一个 8 位格子总共只能装 256 块钱的账。你说“我现在是 -5”，账本上就记成 251；想问它到底是多少，就拿 256 去减：256-251=5，所以是 -5。这就是“当无符号算再减 2ⁿ”的由来。',
+exam:'范围题直接背：n 位补码整数 -2ⁿ⁻¹～2ⁿ⁻¹-1；n 位补码小数 -1～1-2⁻⁽ⁿ⁻¹⁾。求真值题先写速算式，再写老实式验算。',
+traps:['“8 位补码最小是 -127”——错，是 -128。','“8 位补码小数最小是 -127/128”——错，是 -1。','“负数求补码先减 1 再取反”——顺序反了，是取反加 1。','“补码比原码多表示 +128”——错，多的是 -128。']},
+{id:'k3',ch:2,title:'浮点数：尾数管精度、阶码管范围',scope:'浮点格式、对阶、IEEE754、移码、规格化',weak:true,
+teach:[
+'<b>两句话定生死：</b>尾数位数决定<b>精度</b>（能写多细），阶码位数决定<b>范围</b>（能写多大）。这两个是成对考的，答反就零分。',
+'<b>为什么：</b>尾数是有效数字，多一位就多一位精度；阶码是指数，多一位就能把小数点挪得更远，范围就更大。',
+'<b>对阶：</b>含义是“让两个数的阶码相等”；方向是“小阶向大阶看齐”；手段是“阶小的那个数，尾数右移、阶码加 1”。<br>为什么不反过来？往回（小阶方向）看齐要左移尾数，最高有效位会被挤出去，直接错；往大阶看齐只丢末尾低位，误差可控。',
+'<b>IEEE754 单精度：</b>1 位符号 + 8 位阶码（移码，E=e+127）+ 23 位尾数（隐藏最高位 1，实际有效位 24）。<br>真值 = (-1)^S × 1.M × 2^(E-127)。',
+'<b>编解码三步：</b>先把数写成 1.xxx×2^e 的规格化形式 → E = e+127 → 小数点后那几位填进 23 位（最高位的 1 不写）。解码反过来：E-127 得阶 → 补上隐藏的 1 → 移位。',
+'<b>规格化：</b>尾数最高位必须是有效数字（1.xxx 或 0.1xxx，看约定），否则阶码要继续调整。'
+],
+analogy:'就是科学计数法：1.234×10⁵。<br>“能表示到 10 的正负三十几次方”是阶码的本事——决定范围；<br>“能写 1.234 还是 1.2345”是尾数的本事——决定精度。<br>对阶就是两个数单位不一样：一个说“1.2 万”，一个说“3000 元”，要相加先统一成“元”，把“万”那个的尾数往右挪。',
+exam:'IEEE754 编码题按“规格化 → E=e+127 → 填尾数”三步写，解码题按“E-127 → 补隐藏 1 → 移位”三步写，过程分都在中间步骤。',
+traps:['“精度由阶码决定”——错，精度看尾数。','“对阶是大阶向小阶看齐”——错，小的向大的看。','“偏置 128”——错，IEEE754 是 127。','解码时忘了隐藏的那个 1。']},
+{id:'k4',ch:3,title:'存储层次与半导体存储器',scope:'层次结构、SRAM/DRAM、刷新、容量与地址线',weak:true,
+teach:[
+'<b>四层一条线：</b>寄存器 → Cache → 主存 → 辅存。越往上越快、越贵、越小；越往下越慢、越便宜、越大。',
+'<b>两个层次各管一件事：</b>Cache—主存解决<b>速度</b>（CPU 太快、主存太慢），纯硬件实现、对程序员透明；主存—辅存解决<b>容量</b>（虚拟存储），硬件 + 操作系统一起管。这两句几乎年年考。',
+'<b>SRAM 与 DRAM 的根子差别在“用什么存 1 个 bit”：</b>SRAM 用 6 个管子搭触发器，稳、快、不刷新，但占地方、贵 → 做 Cache；DRAM 用一个电容，便宜密集，但电容会漏电 → 必须按行刷新 → 做主存。',
+'<b>“按行刷新”的道理：</b>存储阵列是行列网格，同一根字线连着的一整行可以同时补电，所以一次刷一整行最省时间，不用按字节或整片重来。',
+'<b>容量与地址线：</b>1K=1024=2¹⁰，1M=2²⁰。256K 单元 → 2¹⁸ → 18 根地址线。字长不变、容量翻倍 → 地址线加 1 根。',
+'<b>速度排序（选择题常考）：</b>寄存器 > Cache > 主存 > 磁盘。寄存器就在 CPU 里，几乎和运算同速；Cache 再快也在 CPU 外面。'
+],
+analogy:'书桌抽屉（寄存器）→ 手边书架（Cache）→ 图书馆书架（主存）→ 地下书库（辅存）。<br>你正在写的那页纸一定在抽屉里；常翻的资料放手边；偶尔用的跑一趟图书馆；几年不看的进书库。<br>DRAM 的电容像漏气的气球，得隔一会儿吹一口，一次吹一整排（一行）。',
+exam:'简答必写“Cache—主存=速度、主存—辅存=容量”；比较题按“原理/刷新/速度/集成度/价格/用途”六行写。',
+traps:['“SRAM 需要刷新”——错，只有 DRAM 要。','“DRAM 按字节刷新”——错，按行。','“Cache 解决容量不足”——错，那是虚存干的。','“Cache 比寄存器快”——错，寄存器最快。']},
+{id:'k5',ch:3,title:'Cache 与主存扩展',scope:'三种映射、命中率公式、透明性、字扩展/位扩展',weak:true,
+teach:[
+'<b>Cache 是“纯硬件行为”：</b>CPU 送一个地址出去，硬件同时问 Cache 和主存，命中就拿 Cache 的，没命中就拿主存的并顺手塞进 Cache。全程没有一条软件指令参与，所以你写代码时<b>看不见、也管不着</b>——这就叫“透明”。',
+'<b>三种映射：</b>直接映射（主存块只能进固定的那一行，硬件最省、冲突最多）；全相联（任意行都能放，命中率最高、比较器一大堆、最贵）；组相联（组间直接、组内全相联，折中，实际最常用）。<br>口诀：<b>越灵活越贵，越固定越省。</b>',
+'<b>三个公式：</b>H = Nc/(Nc+Nm)；Ta = H·Tc + (1-H)·Tm；e = Tc/Ta。H 越高，Ta 越接近 Tc（不是接近 Tm）。',
+'<b>为什么 Cache 有用：</b>靠程序的局部性——时间局部性（刚用过的还会用）、空间局部性（旁边的也会用）。访问集中在一小块，把这一小块搬进快存储器，就等于“用少量贵的换整体快”。',
+'<b>扩展两件事：</b>字扩展是“加格子”（容量变大、字长不变）：高位地址经译码器产生片选，数据线并联。<br>位扩展是“加位数”（字长变大、容量不变）：地址线和片选全部并联，数据线分开各接几位。<br>片数 =（总容量 ÷ 单片容量）×（总字长 ÷ 单片字长）。'
+],
+analogy:'Cache 像你手边的小书架：常看的十几本书放这儿，找书几乎瞬间；书架上没有，才去图书馆（主存）跑一趟，回来顺手放一本到小书架。你从来不用决定“哪本书放小书架”，管理员（硬件）自己安排——这就是透明。<br>字扩展像“多买几个同样的柜子”，位扩展像“每个柜子加宽”。',
+exam:'计算题三步：先求片数，再分别算主存地址线和芯片地址线，最后说清片选怎么来（高位地址 + 译码器）。Cache 题先写 H，再代 Ta，最后 e=Tc/Ta。',
+traps:['“Cache 由操作系统管理”——错，纯硬件。','“用户可以手动控制 Cache”——错，透明。','“命中率越高越接近主存周期”——错，越接近 Cache 周期。','“直接映射最灵活”——错，最省但最容易冲突。']},
+{id:'k6',ch:4,title:'指令格式与寻址方式',scope:'操作码+地址码、八种寻址的 EA、用途对应',weak:false,
+teach:[
+'<b>指令就两段：</b>操作码（干什么）+ 地址码（对谁干，还可能带“怎么找”的寻址方式位）。',
+'<b>EA 速记表：</b>立即=操作数在指令里（不访存）；直接 EA=D；间接 EA=(D)（两次访存）；寄存器=操作数在寄存器；寄存器间接 EA=(R)；变址 EA=(RX)+D；相对 EA=(PC)+D；基址 EA=(RB)+D。',
+'<b>按用途对号入座：</b>数组/循环 → 变址（RX 当下标，循环里自增）；程序重定位/多道程序 → 基址（RB 由系统给，程序搬家不用改指令）；条件转移/跳转 → 相对（跟位置无关，整段代码搬家也能跳对）；常数 → 立即。',
+'<b>两个“寻址”别混：</b>指令的寻址方式分“顺序寻址（PC 自动加）和跳跃寻址（转移指令给新地址）”，这是指令级的；上面那八种是“操作数寻址”，是数据级的。',
+'<b>相对转移偏移量：</b>D = 目标地址 -（本指令地址 + 指令长度）。因为执行时 PC 已经指到下一条了。'
+],
+analogy:'找东西的几种办法：<br>立即 = 东西直接攥在手里；<br>直接 = 有人给你一个具体门牌号；<br>间接 = 给你一张纸条，纸条上写着门牌号；<br>变址 = 你站在一排店的第一家门口，按“第几家”往里数；<br>相对 = 从你现在站的位置往前走多少步；<br>基址 = 整条街整体搬走了，但你在街内的位置不变。',
+exam:'简答题把八个 EA 列成清单最稳；再补一句用途对应（数组变址、重定位基址、转移相对），基本满分。',
+traps:['直接寻址给的是地址，不是操作数。','相对寻址的 PC 是下一条指令地址，计算偏移别漏减指令长度。','变址和基址都能“加偏移”，区别在谁改：变址寄存器由用户程序改，基址由系统给。']},
+{id:'k7',ch:5,title:'CPU：寄存器分工、周期、微程序、流水线',scope:'PC/IR/MAR/MDR、三周期、硬布线 vs 微程序、流水线公式',weak:true,
+teach:[
+'<b>四个寄存器，一句话分清：</b>PC 存“下一条指令的地址”；IR 存“当前这条指令本身”；MAR 存“要访问的主存单元地址”；MDR 存“要和主存交换的数据”。<br>记法：PC 管地址、IR 管内容、MAR 送地址出门、MDR 搬数据过门。',
+'<b>CPU = 运算器 + 控制器：</b>运算器 = ALU + 累加器 + 通用寄存器 + 状态寄存器（真的在算）；控制器 = PC、IR、时序发生器 + 控制逻辑（负责指挥）。<b>MAR、MDR 是 CPU 和主存之间的门房</b>，不属于“运算器”。',
+'<b>三个周期：</b>时钟周期 ⊂ 机器周期 ⊂ 指令周期。一拍 → 一次基本动作 → 一整条指令（取指 + 执行）。',
+'<b>微程序的想法：</b>与其把控制信号“焊死”在电路里，不如把它们当“命令”存进控制存储器（ROM），用的时候读出来执行。一条机器指令 → 一段微程序 → 若干条微指令 → 每条微指令包着若干个能同时做的微操作。',
+'<b>硬布线 vs 微程序：</b>硬布线快、但设计复杂改不动；微程序规整、好改好扩，但要多读几次控制存储器所以慢。RISC 偏爱硬布线，CISC 偏爱微程序。',
+'<b>流水线：</b>把一条指令拆成几段，各段用不同部件，多条指令在时间上错开重叠。总时间 T=(k+n-1)Δt，顺序执行 T₀=nkΔt，加速比 S=T₀/T，n 越大越接近 k，但永远不超过 k。'
+],
+analogy:'工厂流水线：装轮子、装车门、喷漆三个工位。第一辆车要跑完三个工位才下线（装填期），之后每个节拍就有一辆新车出来。<br>所以 n 辆车不是 3n 个节拍，而是 (3+n-1) 个节拍。',
+exam:'寄存器题就考“谁存什么”，一定写全；比较题按“速度 / 设计难度 / 可修改性”三行写；流水线题先把 T 和 T₀ 两个式子摆出来再代数。',
+traps:['“IR 存下一条指令地址”——错，PC 才是。','“MAR 存数据”——错，MDR 存数据。','“指令周期 ⊂ 机器周期”——错，反了。','“微程序比硬布线快”——错，慢。','“一条微指令=一个微操作”——错，是一条微指令含多个微操作。']},
+{id:'k8',ch:6,title:'总线：共享、单向双向、同步异步',scope:'定义、分类、三组线、同步/异步、带宽',weak:false,
+teach:[
+'<b>总线 = 大家共用的一组线。</b>同一时刻只能一个部件发，可以多个同时收。“共享”是它最大的优点（线少、易扩展），也是最大的限制（要抢）。',
+'<b>按层次分：</b>片内总线（芯片内部）、系统总线（CPU、主存、I/O 接口之间）、通信总线（机器之间）。<b>系统总线按信息分：</b>数据总线、地址总线、控制总线。',
+'<b>方向：</b>地址总线单向（主控方发出去）；数据总线双向（要读也要写）；控制总线大体单向，个别应答线可双向。',
+'<b>同步 vs 异步：</b>同步靠统一时钟打拍子，快、简单，但节拍要按最慢的部件定；异步靠请求/应答握手，能适配速度差很大的设备，但每次都要来回确认，慢一些。',
+'<b>带宽 = 频率 × 每个周期传的字节数。</b>比如 70MHz、每周期 8B → 560MB/s。',
+'<b>优点：</b>简化设计、结构清晰、便于扩展、减少连线；<b>缺点：</b>共享带来争用，成为速度瓶颈（所以现在高速设备改成点对点，如 PCIe）。'
+],
+analogy:'总线像一栋楼里的公共走廊：所有人共用，一次只能一个人搬大件通过（发送），但可以很多人同时看（接收）。<br>同步 = 大家按同一个铃声行动；异步 = 到了门口先敲门，等里面应一声再进。',
+exam:'简答写“定义 + 分类（两个角度）+ 三组线方向 + 同步异步区别 + 优点”，基本覆盖所有小问。',
+traps:['“同一时刻可多个部件同时发送”——错。','“异步由统一时钟定时”——错，反了。','“带宽=最高频率”——错，要乘每周期字节数。']},
+{id:'k9',ch:7,title:'中断与 DMA：两个最爱考的大题',scope:'中断响应条件、处理流程、向量、DMA 三方式、三种 I/O 对比',weak:true,
+teach:[
+'<b>中断响应三个条件（缺一不可）：</b>中断源有请求、CPU 开中断（允许中断）、当前这条指令执行完毕。<b>“CPU 空闲”从来不是条件</b>——中断的意义就是在 CPU 忙的时候也能插进来。',
+'<b>流程七步：</b>请求 → 判优 → 响应（硬件自动：关中断、保存断点 PC、形成入口地址，合称中断隐指令）→ 保护现场（软件存通用寄存器）→ 执行服务程序 → 恢复现场 + 开中断 → 返回。<br>记住：<b>断点是硬件在响应阶段存的，现场是软件在服务程序里存的。</b>',
+'<b>向量 vs 向量地址：</b>向量 = 服务程序的入口地址（一个地址值）；向量地址 = 存这个入口地址的单元地址（一个格子编号）。入口地址可由硬件向量法（查中断向量表）或软件查询法（挨个查标志）得到。',
+'<b>屏蔽字：</b>只能屏蔽“同级和更低级”，不能屏蔽更高级——否则优先级机制就废了。',
+'<b>DMA：</b>数据在主存与外设之间直接搬运，不经过 CPU 寄存器。开始前 CPU 预置起始地址、传送字数、方向；传送中每传一个字地址加 1、计数减 1；计数为 0 时发中断通知 CPU 收尾。',
+'<b>DMA 与 CPU 共享主存三方式：</b>停止 CPU 访存（DMA 独占，简单但 CPU 停摆）、周期挪用/周期窃取（趁 CPU 不访存的空档抢一个周期）、交替访问（按时间片轮流）。<b>没有“串行排队”这个说法。</b>',
+'<b>三种 I/O 对比：</b>程序查询（CPU 死等，最慢）< 中断（能并行，但每传一个数据都要进出中断）< DMA（成块搬，高速大批量首选）。'
+],
+analogy:'中断像你在写作业，快递到了：你把手头这道题写完才起身（一条指令执行完），起身前先夹好书签（保存断点），开门签收（服务程序），回来接着写（恢复现场）。<br>DMA 像请了个搬运工：你只要说“从 A 搬到 B，搬 100 箱”，然后继续写作业，搬完他喊你一声（结束中断）。',
+exam:'简答按“条件 → 七步流程 → 向量区别”或“三种方式对比表”组织，都是标准答案结构，别写成散文。',
+traps:['把“CPU 空闲”当成响应条件。','“屏蔽字屏蔽高优先级”——错。','“DMA 完全不需要 CPU”——错，开始和结束都要。','“保存断点在保护现场阶段”——错，在响应阶段。']}
+]};
+
+/* ============ 状态 ============ */
+const KEY='co_sprint_v1';
+let S=JSON.parse(localStorage.getItem(KEY)||'{}');
+S.a=S.a||{}; S.w=S.w||[]; S.self=S.self||{};
+let cur='star', onlyStar=false;
+const save=()=>localStorage.setItem(KEY,JSON.stringify(S));
+const $=s=>document.querySelector(s);
+const TYPE={c:'单选',f:'填空',j:'判断',s:'简答',k:'计算'};
+const TIER={1:'必会',2:'掌握',3:'了解'};
+const KPNAME={}; DATA.kps.forEach(k=>KPNAME[k.id]=k.title);
+
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('on'),1400);}
+const norm=s=>(s||'').replace(/[\s，。、,.;；:：（）()\[\]【】"'"'？?！!]/g,'').replace(/位|个|根|条/g,'').toLowerCase();
+
+function isDone(q){return S.a[q.id]!==undefined || S.self[q.id]!==undefined;}
+function isRight(q){
+  const v=S.a[q.id];
+  if(v===undefined){ const s=S.self[q.id]; return s==='ok'; }
+  if(q.t==='j') return (v==='T')===!!q.a;
+  if(q.t==='f') return (q.accept||[q.a]).some(x=>norm(x)===norm(v));
+  return v===q.a;
+}
+function markWrong(q){
+  if(!S.w.includes(q.id)) S.w.push(q.id);
+}
+function unmarkWrong(q){
+  S.w=S.w.filter(x=>x!==q.id);
+}
+
+/* ============ 统计 ============ */
+function stats(){
+  const qs=DATA.qs, done=qs.filter(isDone);
+  const right=done.filter(isRight).length;
+  const acc=done.length?Math.round(right/done.length*100):null;
+  $('#sDone').textContent=done.length;
+  $('#sAcc').textContent=acc===null?'--':acc+'%';
+  $('#sWrong').textContent=S.w.length;
+  $('#sBar').style.width=(done.length/qs.length*100)+'%';
+  $('#tot').textContent='共'+qs.length+'题';
+}
+
+/* ============ 题目卡片 ============ */
+function card(q){
+  const d=document.createElement('div');
+  d.className='card lv'+q.lv+(isDone(q)&&!isRight(q)?' wrongcard':'');
+  d.id='q-'+q.id;
+  const head=document.createElement('div');
+  head.className='qhead';
+  head.innerHTML=`<span class="tag lv">${TIER[q.lv]}</span>`
+    +(q.star?'<span class="tag star">★重点</span>':'')
+    +`<span class="tag">${TYPE[q.t]}</span>`
+    +`<span class="tag kp" data-kp="${q.kp}">${KPNAME[q.kp]||''}</span>`;
+  d.appendChild(head);
+
+  const body=document.createElement('div');
+  body.innerHTML=`<p class="qtext">${q.q}</p>`;
+  d.appendChild(body);
+
+  const fb=document.createElement('div');
+  fb.className='fb';
+  fb.innerHTML=`<div class="ans"></div><div class="why">${q.why||''}</div>`
+    +(q.trap?`<div class="trap">⚠ ${q.trap}</div>`:'');
+
+  if(q.t==='c'){
+    const wrap=document.createElement('div'); wrap.className='opts';
+    q.o.forEach((txt,i)=>{
+      const L='ABCD'[i];
+      const b=document.createElement('button');
+      b.className='opt'; b.innerHTML=`<em>${L}</em><span>${txt}</span>`;
+      b.onclick=()=>{
+        if(S.a[q.id]!==undefined) return;
+        S.a[q.id]=L;
+        const ok=L===q.a;
+        if(!ok) markWrong(q); else unmarkWrong(q);
+        save(); paint(q,d);
+        stats();
+      };
+      wrap.appendChild(b);
+    });
+    d.appendChild(wrap);
+  }else if(q.t==='f'){
+    const inp=document.createElement('input');
+    inp.className='bk'; inp.placeholder='写答案，回车提交';
+    inp.onkeydown=e=>{if(e.key==='Enter')submit();};
+    const btn=document.createElement('button');
+    btn.className='btn'; btn.textContent='提交';
+    btn.onclick=submit;
+    function submit(){
+      if(S.a[q.id]!==undefined) return;
+      const v=inp.value.trim(); if(!v){toast('先写点东西');return;}
+      S.a[q.id]=v;
+      const ok=isRight(q);
+      if(!ok) markWrong(q); else unmarkWrong(q);
+      save(); paint(q,d); stats();
+    }
+    const row=document.createElement('div'); row.className='row';
+    row.appendChild(inp); row.appendChild(btn);
+    d.appendChild(row);
+  }else if(q.t==='j'){
+    const row=document.createElement('div'); row.className='jrow';
+    [['T','对 √'],['F','错 ×']].forEach(([v,label])=>{
+      const b=document.createElement('button'); b.className='jbtn'; b.textContent=label;
+      b.onclick=()=>{
+        if(S.a[q.id]!==undefined) return;
+        S.a[q.id]=v;
+        const ok=(v==='T')===!!q.a;
+        if(!ok) markWrong(q); else unmarkWrong(q);
+        save(); paint(q,d); stats();
+      };
+      row.appendChild(b);
+    });
+    d.appendChild(row);
+  }else{
+    const row=document.createElement('div'); row.className='row';
+    const b1=document.createElement('button'); b1.className='btn ghost'; b1.textContent='显示参考答案';
+    b1.onclick=()=>{ fb.classList.add('show'); fb.querySelector('.ans').textContent='参考答案'; row.style.display='none';
+      const ev=document.createElement('div'); ev.className='row';
+      const g=document.createElement('button'); g.className='btn small'; g.textContent='我会了';
+      const n=document.createElement('button'); n.className='btn small ghost'; n.textContent='还是不会，记进错题';
+      g.onclick=()=>{S.self[q.id]='ok';unmarkWrong(q);save();paint(q,d);stats();toast('标记为会了');};
+      n.onclick=()=>{S.self[q.id]='no';markWrong(q);save();paint(q,d);stats();toast('已进错题本');};
+      ev.appendChild(g); ev.appendChild(n); d.appendChild(ev);
+    };
+    row.appendChild(b1);
+    d.appendChild(row);
+  }
+
+  d.appendChild(fb);
+  paint(q,d);
+  return d;
+}
+
+function paint(q,d){
+  const v=S.a[q.id];
+  const fb=d.querySelector('.fb');
+  if(q.t==='c'){
+    d.querySelectorAll('.opt').forEach((b,i)=>{
+      const L='ABCD'[i];
+      b.disabled=v!==undefined;
+      if(v!==undefined){
+        if(L===q.a) b.classList.add('ok');
+        else if(L===v) b.classList.add('no');
+      }
+    });
+  }else if(q.t==='f'){
+    const inp=d.querySelector('input.bk');
+    if(inp&&v!==undefined){ inp.value=v; inp.disabled=true; d.querySelector('.row .btn').style.display='none'; }
+  }else if(q.t==='s'||q.t==='k'){
+    if(S.self[q.id]) d.querySelectorAll('.row').forEach(r=>r.style.display='none');
+  }else if(q.t==='j'){
+    d.querySelectorAll('.jbtn').forEach(b=>{ b.disabled=v!==undefined;
+      if(v!==undefined){ const val=b.textContent.includes('对')?'T':'F';
+        if((val==='T')===!!q.a) b.classList.add('ok'); else if(val===v) b.classList.add('no'); }
+    });
+  }
+
+  if(v!==undefined||S.self[q.id]){
+    fb.classList.add('show');
+    const ok=isRight(q);
+    fb.classList.remove('good','bad'); fb.classList.add(ok?'good':'bad');
+    let ansTxt;
+    if(q.t==='j') ansTxt='正确答案：'+(q.a?'对 √':'错 ×');
+    else if(q.t==='c') ansTxt='正确答案：'+q.a+'　'+(q.o['ABCD'.indexOf(q.a)]||'');
+    else ansTxt='参考答案：'+q.a;
+    const el=fb.querySelector('.ans');
+    if(q.t==='s'||q.t==='k'){
+      el.textContent=ok?'✓ 已掌握':'✗ 记进错题';
+      fb.querySelector('.why').innerHTML=`<div class="ansref">${q.a}</div>`+(q.why?`<div style="margin-top:6px">${q.why}</div>`:'');
+    }else{
+      el.textContent=(ok?'✓ 对了　':'✗ 错了　')+ansTxt;
+    }
+    d.classList.toggle('wrongcard',!ok);
+  }else{
+    fb.classList.remove('show','good','bad');
+  }
+}
+
+/* ============ 视图 ============ */
+function listQs(name){
+  let qs=DATA.qs.slice();
+  if(name==='star') return qs.filter(q=>q.star);
+  if(name==='wrong') return qs.filter(q=>S.w.includes(q.id));
+  return qs.filter(q=>q.t===name);
+}
+const TABS=[['star','重点','★'],['c','单选','①'],['f','填空','②'],['j','判断','③'],['s','简答','④'],['k','计算','⑤'],['wrong','错题','✗'],['kp','知识','📖']];
+
+function render(){
+  const main=$('#main');
+  main.innerHTML='';
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.k===cur));
+
+  if(cur==='kp'){ renderKP(main); return; }
+
+  const qs=listQs(cur);
+  if(cur==='star'){
+    main.innerHTML=`<div class="intro">★ 这一页是<b>第一遍必刷</b>：你错过的题 + 各章最容易丢分的题，按题型排好。刷完这一页，再去对应题型补量。</div>`;
+  }
+  if(cur==='wrong'){
+    main.innerHTML=`<div class="intro">这里是你答错、或自评“还不会”的题。<b>做对一次就会自动移出</b>，所以这个列表会越刷越短。</div>`;
+  }
+  if(!qs.length){
+    const e=document.createElement('div'); e.className='empty';
+    e.textContent = cur==='wrong'?'错题本是空的，继续刷吧 👍':'这里暂时没有题';
+    main.appendChild(e); return;
+  }
+
+  if(cur==='star'||cur==='wrong'){
+    ['c','f','j','s','k'].forEach(t=>{
+      const part=qs.filter(q=>q.t===t);
+      if(!part.length) return;
+      const g=document.createElement('div'); g.className='grp';
+      g.innerHTML=`${TYPE[t]}<span>${part.length} 题</span>`;
+      main.appendChild(g);
+      part.forEach(q=>main.appendChild(card(q)));
+    });
+  }else{
+    qs.forEach(q=>main.appendChild(card(q)));
+  }
+}
+
+function renderKP(main){
+  main.innerHTML='<div class="intro">按章整理的知识点。<b>标了「你在这错过」的，就是本次重点强化的地方</b>，讲解尽量用大白话 + 生活类比。</div>';
+  const chs=[...new Set(DATA.kps.map(k=>k.ch))].sort((a,b)=>a-b);
+  chs.forEach(ch=>{
+    const h=document.createElement('div'); h.className='chap'; h.textContent='第'+ch+'章';
+    main.appendChild(h);
+    DATA.kps.filter(k=>k.ch===ch).forEach(k=>{
+      const c=document.createElement('div'); c.className='kcard'+(k.weak?' weak':'');
+      c.id='kp-'+k.id;
+      let html=`<h3>${k.title}${k.weak?' <span class="tag star">你在这错过</span>':''}</h3>`;
+      html+=`<div class="sub">${k.scope||''}</div>`;
+      (k.teach||[]).forEach(t=>html+=`<div class="blk">${t}</div>`);
+      if(k.analogy) html+=`<div class="blk"><b>打个比方</b><br>${k.analogy}</div>`;
+      if(k.exam) html+=`<div class="blk"><b>考试怎么写</b><br>${k.exam}</div>`;
+      if(k.traps&&k.traps.length) html+=`<div class="blk"><b>易错清单</b><ul>${k.traps.map(t=>`<li>${t}</li>`).join('')}</ul></div>`;
+      c.innerHTML=html;
+      main.appendChild(c);
+    });
+  });
+}
+
+/* ============ 事件 ============ */
+$('#nav').innerHTML=TABS.map(([k,n,i])=>`<button data-k="${k}"><i>${i}</i>${n}</button>`).join('');
+$('#nav').onclick=e=>{const b=e.target.closest('button'); if(!b)return; cur=b.dataset.k; window.scrollTo(0,0); render();};
+$('#main').addEventListener('click',e=>{
+  const t=e.target.closest('.tag.kp');
+  if(t){ cur='kp'; render(); const el=$('#kp-'+t.dataset.kp); if(el) el.scrollIntoView({block:'start'}); }
+});
+$('#bReset').onclick=()=>{
+  if(!confirm('清空本页的答题记录和错题本？')) return;
+  S={a:{},w:[],self:{}}; save(); stats(); render(); toast('进度已重置');
+};
+$('#bOnly').onclick=()=>{ cur='star'; window.scrollTo(0,0); render(); };
+
+stats(); render();
+</script>
+
+<script id="cxcy-share-sync">
+/* ===== 云同步（共享码）—— 手机/电脑填同一个码即自动同步，不用导备份码 ===== */
+(function(){
+  var KEY = "co_sprint_v1";
+  var DEFAULT_CODE = "co-kao";
+  var PAGE_TITLE = "计组期末冲刺";
+  var CODE_STORE = 'cxcy_sync_code_' + KEY;
+  var TS_STORE = 'cxcy_sync_ts_' + KEY;
+  var API = '/api/study/share/';
+  var code = localStorage.getItem(CODE_STORE) || '';
+  var last = localStorage.getItem(KEY) || '';
+  var btn = null, tip = '';
+
+  function paint(){
+    if(!btn) return;
+    btn.textContent = code ? ('☁ ' + code + (tip ? ' · ' + tip : '')) : '☁ 开启云同步';
+  }
+  function setTip(t){ tip = t; paint(); }
+
+  function pull(reloadIfNew){
+    if(!code) return;
+    fetch(API + encodeURIComponent(code), {cache:'no-store'})
+      .then(function(r){ return r.json(); })
+      .then(function(j){
+        var d = j && j.data;
+        var remote = d && d.stateText;
+        var local = localStorage.getItem(KEY) || '';
+        if(remote && remote !== local){
+          var rt = d.updateTime ? new Date(String(d.updateTime).replace(' ','T')).getTime() : 0;
+          var lt = Number(localStorage.getItem(TS_STORE) || 0);
+          if(!local || rt > lt){ applyRemote(remote); return; }
+          push(); setTip('已上传本地'); return;
+        }
+        if(!remote && local){ push(); return; }
+        setTip(remote ? '最新' : '待上传');
+      })
+      .catch(function(){ setTip('拉取失败'); });
+  }
+  function applyRemote(remote){
+    releaseGuard();
+    localStorage.setItem(KEY, remote);
+    localStorage.setItem(TS_STORE, String(Date.now()));
+    setTip('已同步');
+    setTimeout(function(){ location.reload(); }, 120);
+  }
+  function releaseGuard(){ try{ sessionStorage.setItem('cxcy_syncing_'+KEY,'1'); }catch(e){} }
+  function push(){
+    if(!code) return;
+    var cur = localStorage.getItem(KEY) || '';
+    fetch(API + encodeURIComponent(code), {
+      method:'PUT',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({stateText: cur})
+    }).then(function(){
+      setTip(new Date().toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'}));
+    }).catch(function(){ setTip('推送失败'); });
+  }
+  function askCode(){
+    var v = prompt('输入同步码（手机和电脑填同一个，2~32 位字母数字）：', code || DEFAULT_CODE);
+    if(v === null) return;
+    v = v.trim();
+    if(!v) return;
+    if(!/^[A-Za-z0-9_-]{2,32}$/.test(v)){ alert('同步码只能是 2~32 位字母、数字、下划线或短横'); return; }
+    code = v;
+    localStorage.setItem(CODE_STORE, code);
+    setTip('同步中');
+    paint();
+    pull(true);
+  }
+
+  function mount(){
+    btn = document.createElement('button');
+    btn.style.cssText = 'position:fixed;right:14px;bottom:' + (document.querySelector('nav') ? '76px' : '16px') +
+      ';z-index:9999;border:0;border-radius:22px;padding:10px 15px;font:13px/1 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;' +
+      'background:rgba(17,24,39,.88);color:#fff;box-shadow:0 6px 18px rgba(0,0,0,.22);cursor:pointer';
+    btn.title = PAGE_TITLE + ' 云同步';
+    document.body.appendChild(btn);
+    paint();
+    btn.onclick = function(){
+      if(!code){ askCode(); return; }
+      if(confirm('当前同步码：' + code + '\n\n确定 = 立即拉取服务器最新进度\n取消 = 换一个同步码')){
+        setTip('同步中'); pull(true);
+      } else {
+        askCode();
+      }
+    };
+  }
+
+  window.addEventListener('load', function(){
+    mount();
+    if(code) pull(true);
+    // 检测本地进度变化后自动推送（页面本身不用改一行代码）
+    setInterval(function(){
+      var cur = localStorage.getItem(KEY) || '';
+      if(cur !== last){ last = cur; localStorage.setItem(TS_STORE, String(Date.now())); push(); }
+    }, 900);
+    // 首次开启走 load 里的 pull，由时间戳决定推/拉，避免覆盖服务器
+  });
+})();
+</script>
+</body>
+</html>

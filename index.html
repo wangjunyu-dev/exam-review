@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>期末冲刺刷题站</title>
+<style>
+  :root{ --bg:#0f1115; --card:#161a21; --line:#232833; --tx:#e8eaee; --sub:#8892a4; --hl:#3b6ef0; }
+  *{ box-sizing:border-box; margin:0; padding:0; }
+  body{ background:var(--bg); color:var(--tx); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;
+        min-height:100vh; display:flex; flex-direction:column; align-items:center; padding:48px 20px 64px; }
+  header{ width:100%; max-width:880px; margin-bottom:34px; }
+  h1{ font-size:26px; font-weight:700; letter-spacing:.5px; }
+  .sub{ color:var(--sub); font-size:13px; margin-top:10px; line-height:1.8; }
+  .grid{ width:100%; max-width:880px; display:grid; gap:16px; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); }
+  a.card{ display:block; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:22px 20px;
+          text-decoration:none; color:inherit; transition:.18s; }
+  a.card:hover{ border-color:#39538c; transform:translateY(-3px); box-shadow:0 10px 30px rgba(59,110,240,.12); }
+  .tag{ font-size:11px; color:var(--hl); background:rgba(59,110,240,.12); border-radius:6px; padding:3px 8px; display:inline-block; }
+  .name{ font-size:16px; font-weight:600; margin:14px 0 8px; }
+  .desc{ font-size:12.5px; color:var(--sub); line-height:1.75; }
+  .go{ margin-top:16px; font-size:12px; color:#8ab4ff; }
+  footer{ max-width:880px; width:100%; margin-top:34px; color:#5b6270; font-size:11.5px; line-height:1.9; }
+</style>
+</head>
+<body>
+<header>
+  <h1>期末冲刺刷题站</h1>
+  <p class="sub">三门课的期末复习页，按考点分层、进度存在浏览器本地。<br>做题 → 看讲解 → 标记掌握，刷新不会丢进度。</p>
+</header>
+
+<div class="grid">
+  <a class="card" href="quiz/co-sprint.html">
+    <span class="tag">计算机组成原理</span>
+    <div class="name">计组期末冲刺 · 精简强化版</div>
+    <div class="desc">按必会 / 掌握分层，只保留考试真正会考的点，适合考前两小时过一遍。</div>
+    <div class="go">开始刷题 →</div>
+  </a>
+  <a class="card" href="quiz/db-review.html">
+    <span class="tag">数据库原理与设计</span>
+    <div class="name">数据库 · 期末冲刺</div>
+    <div class="desc">考点分组 + 必会 / 掌握 / 易错标注，SQL 与范式部分单独成组。</div>
+    <div class="go">开始刷题 →</div>
+  </a>
+  <a class="card" href="quiz/java-review.html">
+    <span class="tag">Java 程序设计</span>
+    <div class="name">Java 期末冲刺 · 全考点</div>
+    <div class="desc">按考点穷举题目，每题可即时查看讲解、考点与易错点。</div>
+    <div class="go">开始刷题 →</div>
+  </a>
+</div>
+
+<footer>
+  纯静态页面，无后端、无埋点：所有进度只写在你自己浏览器的 localStorage 里。<br>
+  题目面向本校课程考纲整理，仅供复习参考。
+</footer>
+</body>
+</html>

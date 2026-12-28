@@ -1,0 +1,1034 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN" data-inspector-id="html:366c7a14:0">
+<head data-inspector-id="html:366c7a14:1"><script id="ccm-html-header-ssr-bootstrap">(function parentBootstrap(material, options) {
+  if (window.__CCM_HEADER_SSR__ || document.getElementById('miaoda-html-comment')) {
+    return;
+  }
+  const mobile = /\b(Android|iOS|iPadOS|iPhone|iPad|iPod|HarmonyOS|Mobile)\b/i.test(navigator.userAgent) ||
+    (navigator.maxTouchPoints > 1 && /Macintosh/i.test(navigator.userAgent));
+  const frame = document.createElement('iframe');
+  frame.id = 'miaoda-html-comment';
+  frame.title = '评论';
+  frame.allow = 'clipboard-write; clipboard-read';
+  frame.referrerPolicy = 'no-referrer';
+  frame.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;background:transparent;z-index:2147482000;clip-path:inset(100%);color-scheme:light';
+  // Appended without moving or rewriting any user nodes, even before body.
+  frame.src = options.src;
+  document.documentElement.appendChild(frame);
+  if (mobile) {
+    return;
+  }
+  const page = document.documentElement;
+  const originalPadding = page.style.getPropertyValue('padding-top');
+  const originalPriority = page.style.getPropertyPriority('padding-top');
+  const originalBoxSizing = page.style.getPropertyValue('box-sizing');
+  const originalBoxSizingPriority = page.style.getPropertyPriority('box-sizing');
+  let nativePadding = getComputedStyle(page).paddingTop;
+  const COLLAPSED_STORAGE_KEY = 'ccm.html-header.collapsed.v1';
+  function readSavedCollapsed() {
+    try {
+      const saved = window.localStorage && window.localStorage.getItem(COLLAPSED_STORAGE_KEY);
+      return saved === '1' ? true : saved === '0' ? false : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+  function writeSavedCollapsed(value) {
+    try {
+      if (window.localStorage) {
+        window.localStorage.setItem(COLLAPSED_STORAGE_KEY, value ? '1' : '0');
+      }
+    } catch {
+      /* Ignore storage access errors in restricted browsing modes. */
+    }
+  }
+  const defaultCollapsed = options.collapsed !== false;
+  const savedCollapsed = defaultCollapsed ? undefined : readSavedCollapsed();
+  let collapsed = savedCollapsed !== undefined ? savedCollapsed : defaultCollapsed;
+  let touched = savedCollapsed !== undefined;
+  let userTouched = false;
+  let active = true;
+  let transferred = false;
+  const host = document.createElement('div');
+  host.id = 'ccm-html-header-ssr';
+  host.setAttribute('data-miaoda-overlay', '');
+  host.style.cssText = 'all:initial;position:fixed;inset:0;z-index:2147482100;pointer-events:none';
+  const shadow = host.attachShadow({ mode: 'open' });
+  const style = document.createElement('style');
+  style.textContent = ':host{all:initial}*{box-sizing:border-box}' + material.css;
+  shadow.appendChild(style);
+  const template = document.createElement('template');
+  template.innerHTML = material.markup;
+  shadow.appendChild(template.content.cloneNode(true));
+  const root = shadow.querySelector('.ccm-header-shell');
+  const header = shadow.querySelector('.ccm-header');
+  const restore = shadow.querySelector('[data-header-restore]');
+  const surface = options.surface === 'feishu' || options.surface === 'doubao'
+    ? options.surface
+    : location.hostname.toLowerCase().endsWith('.feishu.link') ? 'feishu' : 'doubao';
+  root.setAttribute('data-surface', surface);
+  let initialTheme = (page.getAttribute('data-theme') || '').toLowerCase();
+  if (initialTheme !== 'dark' && initialTheme !== 'light') {
+    try {
+      const prefKey = `ccm.html-header.presentation.v1:${location.origin}${location.pathname}`;
+      const savedPref = window.sessionStorage && window.sessionStorage.getItem(prefKey);
+      const parsedPref = savedPref && savedPref.length <= 1024 ? JSON.parse(savedPref) : null;
+      if (parsedPref && parsedPref.version === 1 && (parsedPref.mode === 'dark' || parsedPref.mode === 'light')) {
+        initialTheme = parsedPref.mode;
+      }
+    } catch {
+      /* Ignore storage access errors in restricted browsing modes. */
+    }
+  }
+  if (initialTheme === 'dark' || initialTheme === 'light') {
+    root.setAttribute('data-theme', initialTheme);
+  }
+  const chinese = navigator.language.toLowerCase().startsWith('zh');
+  const t = key => material.wording[key][chinese ? 0 : 1];
+  shadow.querySelector('.ccm-header-title').textContent = options.title || t('webpage');
+  restore.setAttribute('aria-label', t('restore'));
+  const brand = shadow.querySelector('.ccm-header-watermark-brand');
+  if (chinese) {
+    const image = document.createElement('img');
+    image.src = material.watermarkImage;
+    image.alt = t('watermark');
+    brand.appendChild(image);
+  } else {
+    brand.textContent = t('watermark');
+  }
+  function restoreProperty(name, value, priority) {
+    if (value) {
+      page.style.setProperty(name, value, priority);
+    } else {
+      page.style.removeProperty(name);
+    }
+  }
+  function reserve() {
+    if (transferred) {
+      return;
+    }
+    if (collapsed) {
+      restoreProperty('padding-top', originalPadding, originalPriority);
+      restoreProperty('box-sizing', originalBoxSizing, originalBoxSizingPriority);
+    } else {
+      page.style.setProperty('padding-top', `calc(${nativePadding} + 64px)`, 'important');
+      page.style.setProperty('box-sizing', 'border-box', 'important');
+    }
+  }
+  function publishState() {
+    frame.contentWindow?.postMessage(
+      {
+        type: 'ccm-header-state',
+        version: 1,
+        collapsed,
+        touched,
+        persisted: !userTouched && touched,
+        userAction: userTouched,
+      },
+      options.origin,
+    );
+  }
+  function setCollapsed(value, userAction) {
+    if (!active) {
+      return;
+    }
+    collapsed = value;
+    if (userAction) {
+      touched = true;
+      userTouched = true;
+      if (!defaultCollapsed) {
+        writeSavedCollapsed(collapsed);
+      }
+      root.toggleAttribute('data-header-no-transition', false);
+    }
+    root.toggleAttribute('data-header-collapsed', collapsed);
+    header.hidden = collapsed;
+    restore.hidden = !collapsed;
+    reserve();
+    publishState();
+  }
+  function onEscape(event) {
+    if (event.key === 'Escape' && !event.defaultPrevented && collapsed) {
+      setCollapsed(false, true);
+    }
+  }
+  function onMessage(event) {
+    if (event.source !== frame.contentWindow || event.origin !== options.origin) {
+      return;
+    }
+    if (event.data?.type === 'ccm-header-ready' && event.data.version === 1) {
+      publishState();
+    }
+    if (event.data?.channel === 'ccm-comment-bootstrap' && event.data.type === 'error') {
+      release(false);
+    }
+  }
+  function captureNative() {
+    if (!active) {
+      return;
+    }
+    // Author CSS and the parsed html inline style are now present. Remove our
+    // own override only within this task, so no intermediate frame is painted.
+    restoreProperty('padding-top', originalPadding, originalPriority);
+    nativePadding = getComputedStyle(page).paddingTop;
+    reserve();
+  }
+  function stop() {
+    active = false;
+    clearTimeout(timer);
+    document.removeEventListener('keydown', onEscape);
+    document.removeEventListener('DOMContentLoaded', captureNative);
+    window.removeEventListener('message', onMessage);
+    host.remove();
+    if (window.__CCM_HEADER_SSR__ === coordinator) {
+      delete window.__CCM_HEADER_SSR__;
+    }
+  }
+  function release(transfer) {
+    const state = { version: 1, collapsed, touched, height: collapsed ? 0 : 64,
+      originalPadding, originalPriority, nativePadding, originalBoxSizing, originalBoxSizingPriority,
+      title: options.title || t('webpage') };
+    if (active) {
+      if (transfer) {
+        transferred = true;
+        root.toggleAttribute('data-header-handing-off', true);
+        document.removeEventListener('DOMContentLoaded', captureNative);
+      } else {
+        stop();
+        restoreProperty('padding-top', originalPadding, originalPriority);
+        restoreProperty('box-sizing', originalBoxSizing, originalBoxSizingPriority);
+      }
+    }
+    return state;
+  }
+  const coordinator = {
+    version: 1,
+    getState: () => ({ active, transferred, collapsed, touched, userAction: userTouched, height: collapsed ? 0 : 64 }),
+    takeOver: () => release(true),
+    completeTakeOver: () => {
+      if (active) {
+        stop();
+      }
+    },
+    release: () => release(false),
+  };
+  window.__CCM_HEADER_SSR__ = coordinator;
+  restore.addEventListener('click', () => setCollapsed(false, true));
+  document.addEventListener('keydown', onEscape);
+  document.addEventListener('DOMContentLoaded', captureNative, { once: true });
+  window.addEventListener('message', onMessage);
+  root.toggleAttribute('data-header-no-transition', true);
+  document.documentElement.appendChild(host);
+  setCollapsed(collapsed, false);
+  if (typeof requestAnimationFrame === 'function') {
+    requestAnimationFrame(() => {
+      if (active) {
+        root.toggleAttribute('data-header-no-transition', false);
+      }
+    });
+  }
+  const timer = window.setTimeout(() => release(false), 30000);
+  performance.mark('ccm-html-header-ssr-visible');
+})({"version":1,"sources":["src/header/ssr-style.css","src/header/restore-icon.ts","src/header/i18n.ts","src/header/watermark.ts"],"sourceHash":"37d2463a4f486e5c6d606affb8e881ae847dcfc333c150634f5258044a0034e7","css":"/* Public first-frame Header skeleton, restore control, and watermark styles. */\n.ccm-header-shell {\n  --ccm-header-bg: #fff;\n  --ccm-header-text: #1f2329;\n  --ccm-header-subtext: #646a73;\n  --ccm-header-icon: #8f959e;\n  --ccm-header-border: #dee0e3;\n  --ccm-header-hover: rgba(31, 35, 41, 8%);\n  --ccm-header-shadow: 0 4px 8px -8px rgba(31, 35, 41, 6%), 0 6px 12px rgba(31, 35, 41, 4%),\n    0 8px 24px 8px rgba(31, 35, 41, 4%);\n\n  position: fixed;\n  z-index: 100;\n  inset: 0;\n  pointer-events: none;\n  font: 14px/1.5 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;\n  color: var(--ccm-header-text);\n}\n\n@media (prefers-color-scheme: dark) {\n  .ccm-header-shell {\n    --ccm-header-bg: #1a1a1a;\n    --ccm-header-text: #ebebeb;\n    --ccm-header-subtext: #a6a6a6;\n    --ccm-header-icon: #ebebeb;\n    --ccm-header-border: rgba(235, 235, 235, 15%);\n    --ccm-header-hover: rgba(235, 235, 235, 8%);\n  }\n}\n\n.ccm-header-shell [hidden] {\n  display: none !important;\n}\n\n.ccm-header-shell button {\n  font: inherit;\n  color: inherit;\n  cursor: pointer;\n  border: 0;\n  background: none;\n  box-sizing: border-box;\n}\n\n.ccm-header-shell button:focus-visible {\n  outline: 2px solid #1456f0;\n  outline-offset: 2px;\n}\n\n.ccm-header-shell svg {\n  width: 18px;\n  height: 18px;\n  fill: none;\n  stroke: currentcolor;\n  stroke-width: 1.7;\n  stroke-linecap: round;\n  stroke-linejoin: round;\n}\n\n.ccm-header {\n  height: 64px;\n  box-sizing: border-box;\n  border-bottom: 0.5px solid var(--ccm-header-border);\n  background: var(--ccm-header-bg);\n  pointer-events: auto;\n  transform: translateY(0);\n  opacity: 1;\n  visibility: visible;\n  transition:\n    transform 240ms cubic-bezier(0.4, 0, 0.2, 1),\n    visibility 0s linear 0s;\n}\n\n.ccm-header-shell[data-header-collapsed] .ccm-header,\n.ccm-header-shell .ccm-header[hidden] {\n  display: block !important;\n  transform: translateY(-100%);\n  opacity: 1;\n  visibility: hidden;\n  pointer-events: none;\n  transition:\n    transform 240ms cubic-bezier(0.4, 0, 0.2, 1),\n    visibility 0s linear 240ms;\n}\n\n.ccm-header-shell[data-header-ssr][data-header-collapsed] .ccm-header,\n.ccm-header-shell[data-header-ssr] .ccm-header[hidden] {\n  display: grid !important;\n}\n\n.ccm-header-shell[data-header-no-transition] .ccm-header {\n  transition: none !important;\n}\n\n.ccm-header-shell:not([data-header-collapsed]) ~ #ccm-comment-root {\n  top: 64px;\n  height: calc(100% - 64px);\n}\n\n.ccm-header-shell[data-header-collapsed] ~ #ccm-comment-root {\n  top: 0;\n  height: 100%;\n}\n\n.ccm-header-main {\n  height: 40px;\n  display: flex;\n  align-items: center;\n  gap: 12px;\n  padding: 4px 20px 0;\n  box-sizing: border-box;\n}\n\n.ccm-header-title-group {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  min-width: 0;\n  flex: 1;\n}\n\n.ccm-header-title {\n  overflow: hidden;\n  white-space: nowrap;\n  text-overflow: ellipsis;\n  font-weight: 500;\n}\n\n.ccm-header-actions {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  flex-shrink: 0;\n}\n\n.ccm-header-icon-button {\n  width: 32px;\n  height: 32px;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  padding: 0;\n  border-radius: 6px;\n}\n\n.ccm-header-icon-button svg {\n  fill: currentcolor;\n  stroke: none;\n}\n\n.ccm-header-icon-button:hover {\n  background: var(--ccm-header-hover);\n}\n\n.ccm-header-details {\n  padding: 0 20px;\n  height: 23px;\n  display: flex;\n  align-items: center;\n  gap: 12px;\n  font-size: 12px;\n  color: var(--ccm-header-subtext);\n}\n\n.ccm-header-restore {\n  position: fixed;\n  top: 0;\n  left: 50%;\n  transform: translateX(-50%);\n  width: 50px;\n  height: 20px;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  border-radius: 0 0 8px 8px;\n  background: var(--ccm-header-bg) !important;\n  color: var(--ccm-header-icon);\n  border: 0.5px solid var(--ccm-header-border) !important;\n  border-top: 0 !important;\n  box-shadow: var(--ccm-header-shadow);\n  pointer-events: auto;\n}\n\n.ccm-header-restore svg {\n  width: 12px;\n  height: 12px;\n  fill: currentcolor;\n  stroke: none;\n}\n\n.ccm-header-watermark {\n  position: fixed;\n  bottom: 20px;\n  right: 20px;\n  height: 24px;\n  border-radius: 6px;\n  display: flex;\n  align-items: center;\n  background: rgba(77, 77, 77, 70%);\n  color: #fff;\n  pointer-events: auto;\n  box-shadow: none;\n}\n\n.ccm-header-watermark-brand {\n  display: flex;\n  align-items: center;\n  padding: 0 8px;\n  height: 24px;\n  color: #fff;\n  white-space: nowrap;\n  font-size: 12px !important;\n  font-weight: 400;\n  line-height: 12px;\n}\n\n.ccm-header-watermark-brand img {\n  display: block;\n  width: auto;\n  height: 12px;\n  max-width: none;\n}\n\n.ccm-header-shell[data-header-ssr] {\n  --ccm-header-sk-base: rgba(31, 35, 41, 7%);\n  --ccm-header-sk-highlight: rgba(31, 35, 41, 13%);\n}\n\n@media (prefers-color-scheme: dark) {\n  .ccm-header-shell[data-header-ssr] {\n    --ccm-header-sk-base: rgba(235, 235, 235, 9%);\n    --ccm-header-sk-highlight: rgba(235, 235, 235, 16%);\n  }\n}\n\n.ccm-header-shell[data-header-ssr][data-theme='dark'] {\n  --ccm-header-bg: #1a1a1a;\n  --ccm-header-text: #ebebeb;\n  --ccm-header-subtext: #a6a6a6;\n  --ccm-header-icon: #ebebeb;\n  --ccm-header-border: rgba(235, 235, 235, 15%);\n  --ccm-header-hover: rgba(235, 235, 235, 8%);\n  --ccm-header-sk-base: rgba(235, 235, 235, 9%);\n  --ccm-header-sk-highlight: rgba(235, 235, 235, 16%);\n}\n\n.ccm-header-shell[data-header-ssr][data-theme='light'] {\n  --ccm-header-bg: #fff;\n  --ccm-header-text: #1f2329;\n  --ccm-header-subtext: #646a73;\n  --ccm-header-icon: #8f959e;\n  --ccm-header-border: #dee0e3;\n  --ccm-header-hover: rgba(31, 35, 41, 8%);\n  --ccm-header-sk-base: rgba(31, 35, 41, 7%);\n  --ccm-header-sk-highlight: rgba(31, 35, 41, 13%);\n}\n\n.ccm-header-shell[data-header-handing-off],\n.ccm-header-shell[data-header-handing-off] * {\n  pointer-events: none !important;\n}\n\n@keyframes ccm-header-sk-shimmer {\n  0% {\n    background-position: 100% 0;\n  }\n\n  100% {\n    background-position: -100% 0;\n  }\n}\n\n.ccm-header-shell[data-header-ssr] .ccm-header {\n  display: grid;\n  grid-template-columns: minmax(0, 1fr) auto;\n  grid-template-rows: 26px 18px;\n  align-items: center;\n  gap: 4px 12px;\n  padding: 8px 20px;\n}\n\n.ccm-header-shell[data-header-ssr][data-surface='feishu'] .ccm-header {\n  grid-template-columns: auto minmax(0, 1fr) auto;\n}\n\n.ccm-header-shell[data-header-ssr] .ccm-header-main {\n  display: contents;\n}\n\n.ccm-header-shell[data-header-ssr] .ccm-header-skeleton-home {\n  display: none;\n  align-items: center;\n  gap: 12px;\n  grid-column: 1;\n  grid-row: 1 / 3;\n  align-self: center;\n}\n\n.ccm-header-shell[data-header-ssr][data-surface='feishu'] .ccm-header-skeleton-home {\n  display: flex;\n}\n\n.ccm-header-shell[data-header-ssr] .ccm-header-title-group {\n  grid-column: 1;\n  grid-row: 1;\n  overflow: hidden;\n}\n\n.ccm-header-shell[data-header-ssr][data-surface='feishu'] .ccm-header-title-group {\n  grid-column: 2;\n}\n\n.ccm-header-shell[data-header-ssr] .ccm-header-title {\n  position: absolute;\n  width: 1px;\n  height: 1px;\n  padding: 0;\n  margin: -1px;\n  overflow: hidden;\n  clip: rect(0, 0, 0, 0);\n  white-space: nowrap;\n  border: 0;\n}\n\n.ccm-header-shell[data-header-ssr] .ccm-header-details {\n  grid-column: 1;\n  grid-row: 2;\n  height: auto;\n  padding: 0;\n  gap: 10px;\n  min-width: 0;\n  overflow: hidden;\n}\n\n.ccm-header-shell[data-header-ssr][data-surface='feishu'] .ccm-header-details {\n  grid-column: 2;\n}\n\n.ccm-header-shell[data-header-ssr] .ccm-header-actions {\n  grid-column: 2;\n  grid-row: 1 / 3;\n  align-self: center;\n}\n\n.ccm-header-shell[data-header-ssr][data-surface='feishu'] .ccm-header-actions {\n  grid-column: 3;\n}\n\n.ccm-header-shell[data-header-ssr] .ccm-header-icon-button {\n  width: 28px;\n  height: 28px;\n  color: var(--ccm-header-subtext);\n}\n\n.ccm-header-shell[data-header-ssr] .ccm-header-sk {\n  display: inline-block;\n  flex-shrink: 0;\n  border-radius: 4px;\n  background: linear-gradient(\n    90deg,\n    var(--ccm-header-sk-base) 25%,\n    var(--ccm-header-sk-highlight) 50%,\n    var(--ccm-header-sk-base) 75%\n  );\n  background-size: 200% 100%;\n  animation: ccm-header-sk-shimmer 1.4s ease-in-out infinite;\n}\n\n.ccm-header-shell[data-header-ssr] .ccm-header-sk-home {\n  width: 24px;\n  height: 24px;\n  border-radius: 6px;\n}\n\n.ccm-header-shell[data-header-ssr] .ccm-header-sk-tenant {\n  width: 60px;\n  height: 14px;\n}\n\n.ccm-header-shell[data-header-ssr] .ccm-header-sk-title {\n  width: 168px;\n  max-width: 36vw;\n  height: 16px;\n}\n\n.ccm-header-shell[data-header-ssr] .ccm-header-sk-mini {\n  width: 16px;\n  height: 16px;\n}\n\n.ccm-header-shell[data-header-ssr] .ccm-header-sk-meta-sm {\n  width: 54px;\n  height: 12px;\n}\n\n.ccm-header-shell[data-header-ssr] .ccm-header-sk-meta-md {\n  width: 112px;\n  height: 12px;\n}\n\n.ccm-header-shell[data-header-ssr] .ccm-header-sk-meta-lg {\n  width: 152px;\n  height: 12px;\n}\n\n.ccm-header-shell[data-header-ssr] .ccm-header-sk-divider {\n  display: inline-block;\n  flex-shrink: 0;\n  width: 1px;\n  height: 16px;\n  background: var(--ccm-header-border);\n}\n\n.ccm-header-shell[data-header-ssr] .ccm-header-sk-feishu-only {\n  display: none;\n}\n\n.ccm-header-shell[data-header-ssr][data-surface='feishu'] .ccm-header-sk-feishu-only {\n  display: inline-block;\n}\n\n@media (prefers-reduced-motion: reduce) {\n  .ccm-header,\n  .ccm-header-shell[data-header-collapsed] .ccm-header,\n  .ccm-header-shell .ccm-header[hidden],\n  .ccm-header-shell[data-header-ssr] .ccm-header-sk {\n    transition: none;\n    animation: none;\n  }\n}\n\n@media (max-width: 768px) {\n  .ccm-header-shell[data-header-ssr] .ccm-header {\n    padding: 8px 12px;\n  }\n\n  .ccm-header-shell[data-header-ssr] .ccm-header-sk-hide-compact {\n    display: none !important;\n  }\n}\n","markup":"\u003cdiv class=\"ccm-header-shell\" data-header-collapsed data-header-ssr>\u003cheader class=\"ccm-header\" aria-busy=\"true\">\u003cdiv class=\"ccm-header-main\">\u003cdiv class=\"ccm-header-skeleton-home\" aria-hidden=\"true\">\u003cspan class=\"ccm-header-sk ccm-header-sk-home\">\u003c/span>\u003cspan class=\"ccm-header-sk-divider\">\u003c/span>\u003c/div>\u003cdiv class=\"ccm-header-title-group\">\u003cspan class=\"ccm-header-title\">\u003c/span>\u003cspan class=\"ccm-header-sk ccm-header-sk-tenant\" aria-hidden=\"true\">\u003c/span>\u003cspan class=\"ccm-header-sk ccm-header-sk-title\" aria-hidden=\"true\">\u003c/span>\u003cspan class=\"ccm-header-sk ccm-header-sk-mini\" aria-hidden=\"true\">\u003c/span>\u003cspan class=\"ccm-header-sk ccm-header-sk-mini ccm-header-sk-feishu-only\" aria-hidden=\"true\">\u003c/span>\u003c/div>\u003cnav class=\"ccm-header-actions\">\u003c/nav>\u003c/div>\u003cdiv class=\"ccm-header-details\" aria-hidden=\"true\">\u003cspan class=\"ccm-header-sk ccm-header-sk-meta-sm\">\u003c/span>\u003cspan class=\"ccm-header-sk ccm-header-sk-meta-md\">\u003c/span>\u003cspan class=\"ccm-header-sk ccm-header-sk-meta-lg ccm-header-sk-hide-compact\">\u003c/span>\u003c/div>\u003c/header>\u003cbutton type=\"button\" class=\"ccm-header-restore\" data-header-restore>\u003csvg viewBox=\"0 0 24 24\" aria-hidden=\"true\">\u003cpath d=\"M2.293 7.707a1 1 0 0 1 1.414 0L12 16l8.293-8.293a1 1 0 1 1 1.414 1.414l-8.293 8.293a2 2 0 0 1-2.828 0L2.293 9.121a1 1 0 0 1 0-1.414Z\">\u003c/path>\u003c/svg>\u003c/button>\u003cdiv class=\"ccm-header-watermark\">\u003cspan class=\"ccm-header-watermark-brand\">\u003c/span>\u003c/div>\u003c/div>","wording":{"webpage":["网页","Webpage"],"fullScreen":["全屏","Full screen"],"restore":["显示工具栏","Show toolbar"],"watermark":["豆包 AI 生成","Generated by Doubao AI"]},"watermarkImage":"https://lf3-static.bytednsdoc.com/obj/eden-cn/LMfspH/ljhwZthlaukjlkulzlp/miaoda-ui/Doubao_watermark_aigc.svg"},{"src":"https://comment.doubao.link/iframe","origin":"https://comment.doubao.link","title":"db","collapsed":true,"surface":"doubao"});</script><base href="/app/app_17mpd5ybv2d/"><script src="https://lf3-short.ibytedapm.com/slardar/fe/sdk-web/browser.cn.js" crossorigin="anonymous"></script><script>if(window.Slardar){Slardar("context.merge",{app_id:"app_17mpd5ybv2d",user_id:"",tenant_id:"3837410594",app_type:"9",arch_type:"4"});Slardar("init",{bid:"flow_web",env:"cn-release-production-samantha"});Slardar("start")}</script><script>(function(e,t){e.LogAnalyticsObject=t;if(!e[t]){function c(){c.q.push(arguments)}c.q=[];e[t]=c}e[t].l=+new Date})(window,"collectEvent");var s=document.createElement("script");s.src="https://lf3-cdn-tos.bytescm.com/obj/static/log-sdk/collect/5.1/collect.js";s.crossOrigin="anonymous";s.async=true;s.onerror=function(){console.warn("Failed to load Tea script")};document.head.appendChild(s)</script><script>window.appId="app_17mpd5ybv2d";window.userId="";window.tenantId="3837410594";window.csrfToken="";window.appEnv="runtime";window.__teaChannelDomain__="https://mcs-bd.feishu.cn";window.__miaodaCommentIframeOrigin__="https://comment.doubao.link";globalThis.CLIENT_BASE_PATH="/app/app_17mpd5ybv2d";globalThis.ENVIRONMENT="online"</script><script>"use strict";var MiaodaRuntime=(()=>{var Ne=Object.create;var M=Object.defineProperty;var Fe=Object.getOwnPropertyDescriptor;var He=Object.getOwnPropertyNames;var xe=Object.getPrototypeOf,Oe=Object.prototype.hasOwnProperty;var D=(t,e)=>()=>(e||t((e={exports:{}}).exports,e),e.exports),G=(t,e)=>{for(var o in e)M(t,o,{get:e[o],enumerable:!0})},Q=(t,e,o,h)=>{if(e&&typeof e=="object"||typeof e=="function")for(let l of He(e))!Oe.call(t,l)&&l!==o&&M(t,l,{get:()=>e[l],enumerable:!(h=Fe(e,l))||h.enumerable});return t};var Z=(t,e,o)=>(o=t!=null?Ne(xe(t)):{},Q(e||!t||!t.__esModule?M(o,"default",{value:t,enumerable:!0}):o,t)),De=t=>Q(M({},"__esModule",{value:!0}),t);var ee=D((Y,B)=>{"use strict";(function(t){"use strict";function e(n,m){var r=(n&65535)+(m&65535),I=(n>>16)+(m>>16)+(r>>16);return I<<16|r&65535}function o(n,m){return n<<m|n>>>32-m}function h(n,m,r,I,k,S){return e(o(e(e(m,n),e(I,S)),k),r)}function l(n,m,r,I,k,S,E){return h(m&r|~m&I,n,m,k,S,E)}function p(n,m,r,I,k,S,E){return h(m&I|r&~I,n,m,k,S,E)}function f(n,m,r,I,k,S,E){return h(m^r^I,n,m,k,S,E)}function g(n,m,r,I,k,S,E){return h(r^(m|~I),n,m,k,S,E)}function v(n,m){n[m>>5]|=128<<m%32,n[(m+64>>>9<<4)+14]=m;var r,I,k,S,E,c=1732584193,s=-271733879,d=-1732584194,a=271733878;for(r=0;r<n.length;r+=16)I=c,k=s,S=d,E=a,c=l(c,s,d,a,n[r],7,-680876936),a=l(a,c,s,d,n[r+1],12,-389564586),d=l(d,a,c,s,n[r+2],17,606105819),s=l(s,d,a,c,n[r+3],22,-1044525330),c=l(c,s,d,a,n[r+4],7,-176418897),a=l(a,c,s,d,n[r+5],12,1200080426),d=l(d,a,c,s,n[r+6],17,-1473231341),s=l(s,d,a,c,n[r+7],22,-45705983),c=l(c,s,d,a,n[r+8],7,1770035416),a=l(a,c,s,d,n[r+9],12,-1958414417),d=l(d,a,c,s,n[r+10],17,-42063),s=l(s,d,a,c,n[r+11],22,-1990404162),c=l(c,s,d,a,n[r+12],7,1804603682),a=l(a,c,s,d,n[r+13],12,-40341101),d=l(d,a,c,s,n[r+14],17,-1502002290),s=l(s,d,a,c,n[r+15],22,1236535329),c=p(c,s,d,a,n[r+1],5,-165796510),a=p(a,c,s,d,n[r+6],9,-1069501632),d=p(d,a,c,s,n[r+11],14,643717713),s=p(s,d,a,c,n[r],20,-373897302),c=p(c,s,d,a,n[r+5],5,-701558691),a=p(a,c,s,d,n[r+10],9,38016083),d=p(d,a,c,s,n[r+15],14,-660478335),s=p(s,d,a,c,n[r+4],20,-405537848),c=p(c,s,d,a,n[r+9],5,568446438),a=p(a,c,s,d,n[r+14],9,-1019803690),d=p(d,a,c,s,n[r+3],14,-187363961),s=p(s,d,a,c,n[r+8],20,1163531501),c=p(c,s,d,a,n[r+13],5,-1444681467),a=p(a,c,s,d,n[r+2],9,-51403784),d=p(d,a,c,s,n[r+7],14,1735328473),s=p(s,d,a,c,n[r+12],20,-1926607734),c=f(c,s,d,a,n[r+5],4,-378558),a=f(a,c,s,d,n[r+8],11,-2022574463),d=f(d,a,c,s,n[r+11],16,1839030562),s=f(s,d,a,c,n[r+14],23,-35309556),c=f(c,s,d,a,n[r+1],4,-1530992060),a=f(a,c,s,d,n[r+4],11,1272893353),d=f(d,a,c,s,n[r+7],16,-155497632),s=f(s,d,a,c,n[r+10],23,-1094730640),c=f(c,s,d,a,n[r+13],4,681279174),a=f(a,c,s,d,n[r],11,-358537222),d=f(d,a,c,s,n[r+3],16,-722521979),s=f(s,d,a,c,n[r+6],23,76029189),c=f(c,s,d,a,n[r+9],4,-640364487),a=f(a,c,s,d,n[r+12],11,-421815835),d=f(d,a,c,s,n[r+15],16,530742520),s=f(s,d,a,c,n[r+2],23,-995338651),c=g(c,s,d,a,n[r],6,-198630844),a=g(a,c,s,d,n[r+7],10,1126891415),d=g(d,a,c,s,n[r+14],15,-1416354905),s=g(s,d,a,c,n[r+5],21,-57434055),c=g(c,s,d,a,n[r+12],6,1700485571),a=g(a,c,s,d,n[r+3],10,-1894986606),d=g(d,a,c,s,n[r+10],15,-1051523),s=g(s,d,a,c,n[r+1],21,-2054922799),c=g(c,s,d,a,n[r+8],6,1873313359),a=g(a,c,s,d,n[r+15],10,-30611744),d=g(d,a,c,s,n[r+6],15,-1560198380),s=g(s,d,a,c,n[r+13],21,1309151649),c=g(c,s,d,a,n[r+4],6,-145523070),a=g(a,c,s,d,n[r+11],10,-1120210379),d=g(d,a,c,s,n[r+2],15,718787259),s=g(s,d,a,c,n[r+9],21,-343485551),c=e(c,I),s=e(s,k),d=e(d,S),a=e(a,E);return[c,s,d,a]}function L(n){var m,r="",I=n.length*32;for(m=0;m<I;m+=8)r+=String.fromCharCode(n[m>>5]>>>m%32&255);return r}function w(n){var m,r=[];for(r[(n.length>>2)-1]=void 0,m=0;m<r.length;m+=1)r[m]=0;var I=n.length*8;for(m=0;m<I;m+=8)r[m>>5]|=(n.charCodeAt(m/8)&255)<<m%32;return r}function C(n){return L(v(w(n),n.length*8))}function T(n,m){var r,I=w(n),k=[],S=[],E;for(k[15]=S[15]=void 0,I.length>16&&(I=v(I,n.length*8)),r=0;r<16;r+=1)k[r]=I[r]^909522486,S[r]=I[r]^1549556828;return E=v(k.concat(w(m)),512+m.length*8),L(v(S.concat(E),640))}function _(n){var m="0123456789abcdef",r="",I,k;for(k=0;k<n.length;k+=1)I=n.charCodeAt(k),r+=m.charAt(I>>>4&15)+m.charAt(I&15);return r}function R(n){return unescape(encodeURIComponent(n))}function i(n){return C(R(n))}function u(n){return _(i(n))}function b(n,m){return T(R(n),R(m))}function y(n,m){return _(b(n,m))}function P(n,m,r){return m?r?b(m,n):y(m,n):r?i(n):u(n)}typeof define=="function"&&define.amd?define(function(){return P}):typeof B=="object"&&B.exports?B.exports=P:t.md5=P})(Y)});var ne=D((N,te)=>{"use strict";(function(t,e){typeof N=="object"?te.exports=N=e():typeof define=="function"&&define.amd?define([],e):t.CryptoJS=e()})(N,function(){var t=t||(function(e,o){var h=Object.create||(function(){function i(){}return function(u){var b;return i.prototype=u,b=new i,i.prototype=null,b}})(),l={},p=l.lib={},f=p.Base=(function(){return{extend:function(i){var u=h(this);return i&&u.mixIn(i),(!u.hasOwnProperty("init")||this.init===u.init)&&(u.init=function(){u.$super.init.apply(this,arguments)}),u.init.prototype=u,u.$super=this,u},create:function(){var i=this.extend();return i.init.apply(i,arguments),i},init:function(){},mixIn:function(i){for(var u in i)i.hasOwnProperty(u)&&(this[u]=i[u]);i.hasOwnProperty("toString")&&(this.toString=i.toString)},clone:function(){return this.init.prototype.extend(this)}}})(),g=p.WordArray=f.extend({init:function(i,u){i=this.words=i||[],u!=o?this.sigBytes=u:this.sigBytes=i.length*4},toString:function(i){return(i||L).stringify(this)},concat:function(i){var u=this.words,b=i.words,y=this.sigBytes,P=i.sigBytes;if(this.clamp(),y%4)for(var n=0;n<P;n++){var m=b[n>>>2]>>>24-n%4*8&255;u[y+n>>>2]|=m<<24-(y+n)%4*8}else for(var n=0;n<P;n+=4)u[y+n>>>2]=b[n>>>2];return this.sigBytes+=P,this},clamp:function(){var i=this.words,u=this.sigBytes;i[u>>>2]&=4294967295<<32-u%4*8,i.length=e.ceil(u/4)},clone:function(){var i=f.clone.call(this);return i.words=this.words.slice(0),i},random:function(i){for(var u=[],b=(function(r){var r=r,I=987654321,k=4294967295;return function(){I=36969*(I&65535)+(I>>16)&k,r=18e3*(r&65535)+(r>>16)&k;var S=(I<<16)+r&k;return S/=4294967296,S+=.5,S*(e.random()>.5?1:-1)}}),y=0,P;y<i;y+=4){var n=b((P||e.random())*4294967296);P=n()*987654071,u.push(n()*4294967296|0)}return new g.init(u,i)}}),v=l.enc={},L=v.Hex={stringify:function(i){for(var u=i.words,b=i.sigBytes,y=[],P=0;P<b;P++){var n=u[P>>>2]>>>24-P%4*8&255;y.push((n>>>4).toString(16)),y.push((n&15).toString(16))}return y.join("")},parse:function(i){for(var u=i.length,b=[],y=0;y<u;y+=2)b[y>>>3]|=parseInt(i.substr(y,2),16)<<24-y%8*4;return new g.init(b,u/2)}},w=v.Latin1={stringify:function(i){for(var u=i.words,b=i.sigBytes,y=[],P=0;P<b;P++){var n=u[P>>>2]>>>24-P%4*8&255;y.push(String.fromCharCode(n))}return y.join("")},parse:function(i){for(var u=i.length,b=[],y=0;y<u;y++)b[y>>>2]|=(i.charCodeAt(y)&255)<<24-y%4*8;return new g.init(b,u)}},C=v.Utf8={stringify:function(i){try{return decodeURIComponent(escape(w.stringify(i)))}catch{throw new Error("Malformed UTF-8 data")}},parse:function(i){return w.parse(unescape(encodeURIComponent(i)))}},T=p.BufferedBlockAlgorithm=f.extend({reset:function(){this._data=new g.init,this._nDataBytes=0},_append:function(i){typeof i=="string"&&(i=C.parse(i)),this._data.concat(i),this._nDataBytes+=i.sigBytes},_process:function(i){var u=this._data,b=u.words,y=u.sigBytes,P=this.blockSize,n=P*4,m=y/n;i?m=e.ceil(m):m=e.max((m|0)-this._minBufferSize,0);var r=m*P,I=e.min(r*4,y);if(r){for(var k=0;k<r;k+=P)this._doProcessBlock(b,k);var S=b.splice(0,r);u.sigBytes-=I}return new g.init(S,I)},clone:function(){var i=f.clone.call(this);return i._data=this._data.clone(),i},_minBufferSize:0}),_=p.Hasher=T.extend({cfg:f.extend(),init:function(i){this.cfg=this.cfg.extend(i),this.reset()},reset:function(){T.reset.call(this),this._doReset()},update:function(i){return this._append(i),this._process(),this},finalize:function(i){i&&this._append(i);var u=this._doFinalize();return u},blockSize:512/32,_createHelper:function(i){return function(u,b){return new i.init(b).finalize(u)}},_createHmacHelper:function(i){return function(u,b){return new R.HMAC.init(i,b).finalize(u)}}}),R=l.algo={};return l})(Math);return t})});var oe=D((F,re)=>{"use strict";(function(t,e){typeof F=="object"?re.exports=F=e(ne()):typeof define=="function"&&define.amd?define(["./core"],e):e(t.CryptoJS)})(F,function(t){return(function(){var e=t,o=e.lib,h=o.WordArray,l=o.Hasher,p=e.algo,f=[],g=p.SHA1=l.extend({_doReset:function(){this._hash=new h.init([1732584193,4023233417,2562383102,271733878,3285377520])},_doProcessBlock:function(v,L){for(var w=this._hash.words,C=w[0],T=w[1],_=w[2],R=w[3],i=w[4],u=0;u<80;u++){if(u<16)f[u]=v[L+u]|0;else{var b=f[u-3]^f[u-8]^f[u-14]^f[u-16];f[u]=b<<1|b>>>31}var y=(C<<5|C>>>27)+i+f[u];u<20?y+=(T&_|~T&R)+1518500249:u<40?y+=(T^_^R)+1859775393:u<60?y+=(T&_|T&R|_&R)-1894007588:y+=(T^_^R)-899497514,i=R,R=_,_=T<<30|T>>>2,T=C,C=y}w[0]=w[0]+C|0,w[1]=w[1]+T|0,w[2]=w[2]+_|0,w[3]=w[3]+R|0,w[4]=w[4]+i|0},_doFinalize:function(){var v=this._data,L=v.words,w=this._nDataBytes*8,C=v.sigBytes*8;return L[C>>>5]|=128<<24-C%32,L[(C+64>>>9<<4)+14]=Math.floor(w/4294967296),L[(C+64>>>9<<4)+15]=w,v.sigBytes=L.length*4,this._process(),this._hash},clone:function(){var v=l.clone.call(this);return v._hash=this._hash.clone(),v}});e.SHA1=l._createHelper(g),e.HmacSHA1=l._createHmacHelper(g)})(),t.SHA1})});var wt={};G(wt,{TrackKey:()=>V,comments:()=>O,name:()=>vt,reportTeaEvent:()=>j,version:()=>gt});var ue=Z(ee(),1),fe=Z(oe(),1);function A(){return window.appId||null}function U(){var o;let t="suda-csrf-token",e=document.cookie.split("; ");for(let h of e){let[l,p]=h.split("=");if(l===t)return decodeURIComponent(p)}return(o=window.csrfToken)!=null?o:null}function $(){let t=globalThis.CLIENT_BASE_PATH||"/";return/^\/app\/[^/]/.test(t)}function ie(){switch(globalThis.ENVIRONMENT){case"gray":return"PRE";case"online":return"ONLINE";default:return"BOE"}}function se(){return window.appEnv!=null?window.appEnv==="runtime":!0}function ae(){let t=navigator.userAgent,e=/(phone|pad|pod|iPhone|iPod|ios|iPad|Android|Mobile|BlackBerry|IEMobile|MQQBrowser|JUC|Fennec|wOSBrowser|BrowserNG|WebOS|Symbian|Windows Phone)/i.test(t),o=/iPad|Tab|Tablet/i.test(t)&&navigator.maxTouchPoints>1;return e||o}async function ce(){var h;let t=A();if(!t)return{code:1,msg:"appId is required",data:{}};let e=$()?`/app/${t}/__runtime__/api/v1/studio/lark/user_info`:`/spark/b/${t}/lark/user_info`;return await(await fetch(e,{headers:{"X-Suda-Csrf-Token":(h=U())!=null?h:""}})).json()}var V={VIEW:"aily_agent_artifact_page_view"},Ue="08a441",$e="42b91e";function de(t){let e=String(t);return(0,fe.default)(Ue+(0,ue.default)(e+$e)).toString()}var W=!1;async function We(){var p,f,g,v;let{data:t}=await ce(),{tenantID:e,userID:o}=t||{},h=o&&o!=="0"?de(o):void 0,l=e&&e!=="0"?de(e):void 0;(p=window.collectEvent)==null||p.call(window,"init",{app_id:788827,channel:"cn",disable_auto_pv:!1,enable_ab_test:!1,enable_debug:!1,enable_stay_duration:!0,reportTime:1e3}),(g=window.collectEvent)==null||g.call(window,"config",{user_unique_id:h,device_type:ae()?"mobile":"pc",evtParams:{open_from:(f=new URLSearchParams(window.location.search).get("open-from"))!=null?f:void 0,env:ie(),user_id:h,tenant_id:l}}),W=!0,(v=window.collectEvent)==null||v.call(window,"start")}async function j({trackKey:t,trackParams:e={}}){var o;try{W||(W=!0,await We()),(o=window.collectEvent)==null||o.call(window,t,e)}catch(h){console.error(h)}}function le(){return j({trackKey:V.VIEW,trackParams:{artifact_uid:A(),agent_id:"agent_miaoda",url:window.location.href}})}function pe(){if(typeof crypto!="undefined"&&crypto.getRandomValues){let e=new Uint8Array(8);return crypto.getRandomValues(e),Array.from(e).map(o=>o.toString(16).padStart(2,"0")).join("")}let t="";for(let e=0;e<16;e++)t+=Math.floor(Math.random()*16).toString(16);return t}var me="x_sdk_device_id";function Ve(){try{let t=localStorage.getItem(me);return t||(t=pe(),localStorage.setItem(me,t)),t}catch{return pe()}}function je(){let t=typeof navigator!="undefined"?navigator.userAgent:"";return t&&(/Android/i.test(t)&&/Mobile/i.test(t)||/iPhone|iPod/i.test(t)||/BlackBerry|IEMobile|Opera Mini/i.test(t))?"mobile":"desktop"}var ze="pageSessionID";function Je(){try{return new URLSearchParams(window.location.search).get(ze)||""}catch{return""}}function Xe(t={}){let e=t.pvId||Je();return{app_id:window.appId||"",tenant_id:window.tenantId||"",user_id:window.userId||"",did:Ve(),module:"app_web",app_env:"runtime",source_type:"user",device_type:je(),release_commit_id:window.__RELEASE_COMMIT_ID__||"",...e?{pv_id:e}:{}}}function he(t){let e=Math.round(t);if(!Number.isFinite(e))throw new RangeError(`toNanoString: \u975E\u6CD5\u65F6\u95F4\u6233 ${t}`);return typeof BigInt!="function"?e===0?"0":`${e}000000`:String(BigInt(e)*BigInt(1e6))}var Ke="1.0.2";function qe(t,e){let o=Xe(e),h=he(Date.now());return{metricsData:{resource:{attributes:{sdk_version:Ke,sdk_lang:"javascript",sdk_type:"client-frontend"}},metrics:[{name:"apaas_internal_metrics_pv_uv",description:"Count of page views",unit:"",scopeName:"apaas_internal_metrics_pv_uv",sum:{aggregationTemporality:1,isMonotonic:!0,dataPoints:t.map(l=>({attributes:{...o,url:l.url,path:l.path,referrer:l.referrer},startTimeUnixNano:he(l.timestampMs),timeUnixNano:h,asDouble:1}))}}]}}}function Ge(t,e,o={},h){if(e.length===0)return;let l;try{l=JSON.stringify(qe(e,h))}catch{return}try{fetch(t,{method:"POST",headers:{"Content-Type":"application/json","X-Suda-Csrf-Token":window.csrfToken||"",...o},body:l,keepalive:!0}).catch(()=>{})}catch{}}var z="__APAAS_PV_TRACKER_STARTED__";function Qe(){try{let t=window;return t[z]?!1:(t[z]=!0,!0)}catch{return!0}}function ge(){try{window[z]=!1}catch{}}var Ze=class ve{constructor(){this.started=!1,this.disposers=[],this.holdsPvReporting=!1,this.buffer=[]}static get instance(){return this._instance||(this._instance=new ve),this._instance}start(e){var o;if(!this.started&&Qe()){this.holdsPvReporting=!0,this.config=e,this.started=!0;try{this.listenRouteChanges(),this.registerLifecycleListeners();let h=(o=e.flushIntervalMs)!=null?o:1e4;this.flushTimer=setInterval(()=>this.flush(),h)}catch(h){throw this.started=!1,this.flushTimer&&(clearInterval(this.flushTimer),this.flushTimer=void 0),this.holdsPvReporting=!1,ge(),h}}}shutdown(){this.flush(),this.flushTimer&&(clearInterval(this.flushTimer),this.flushTimer=void 0),this.firstFlushTimer&&(clearTimeout(this.firstFlushTimer),this.firstFlushTimer=void 0),this.started=!1;for(let e of this.disposers.splice(0))try{e()}catch{}this.holdsPvReporting&&(this.holdsPvReporting=!1,ge())}pageKey(){let{origin:e,pathname:o,search:h}=window.location;return`${e}${o}${h}`}scheduleFirstFlush(){var e;let o=(e=this.config)==null?void 0:e.firstFlushDelayMs;o==null||this.firstFlushTimer||(this.firstFlushTimer=setTimeout(()=>this.flush(),o))}recordPv(){let e=this.pageKey();this.lastKey!==e&&(this.lastKey=e,this.buffer.push({url:window.location.href,path:window.location.pathname,referrer:document.referrer,timestampMs:Date.now()}),this.scheduleFirstFlush())}flush(){if(!this.config||this.buffer.length===0)return;let e=this.buffer.splice(0);Ge(this.config.collectorUrl,e,this.config.headers,{pvId:this.config.pvId})}listenRouteChanges(){this.recordPv();let e=()=>this.recordPv();window.addEventListener("popstate",e),this.disposers.push(()=>window.removeEventListener("popstate",e)),this.patchHistory("pushState"),this.patchHistory("replaceState")}patchHistory(e){let o=history[e],h=()=>this.recordPv();history[e]=function(...l){let p=o.apply(this,l);return h(),p},this.disposers.push(()=>{history[e]=o})}registerLifecycleListeners(){let e=()=>{document.visibilityState==="hidden"&&this.flush()};document.addEventListener("visibilitychange",e),this.disposers.push(()=>document.removeEventListener("visibilitychange",e));let o=()=>this.flush();window.addEventListener("pagehide",o),this.disposers.push(()=>window.removeEventListener("pagehide",o))}},we=Ze.instance;function ye(){var o;let t=(o=A())!=null?o:"",e=$()?`/app/${t}/__runtime__/api/v1/observability/metrics/collect`:`/spark/app/${t}/runtime/api/v1/observability/metrics/collect`;we.start({collectorUrl:e})}var Ye=/\bLark\//i;function _e(){var e,o,h,l;let t=window;return typeof((h=(o=(e=t.webkit)==null?void 0:e.messageHandlers)==null?void 0:o.invokeNative)==null?void 0:h.postMessage)=="function"||typeof((l=t.Lark_Bridge)==null?void 0:l.invokeNative)=="function"?!0:Ye.test(navigator.userAgent)}function be({messageIds:t,token:e,docType:o=113}){var g,v;if(t.length===0||!e)return!1;let h={apiName:"markMiaodaFeedMessagesRead",data:{__v2__:!0,messageIds:t.map(String),token:e,docType:o}},l=window,p=(v=(g=l.webkit)==null?void 0:g.messageHandlers)==null?void 0:v.invokeNative;if(p!=null&&p.postMessage)return p.postMessage(h),!0;let f=l.Lark_Bridge;return f!=null&&f.invokeNative?(f.invokeNative(JSON.stringify(h)),!0):!1}var et=113,tt="/app/",nt="/__runtime__/api/v1/devops/read_lark_messages";function rt(t){if(!t||typeof t!="object")return[];let{data:e}=t;return Array.isArray(e)?e.map(String):e&&Array.isArray(e.message_ids)?e.message_ids.map(String):[]}var Ie=!1;async function ot(t){var h;let e=await fetch(`${tt}${t}${nt}`,{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json","X-Suda-Csrf-Token":(h=U())!=null?h:""}});if(!e.ok)return[];let o=await e.json();return rt(o)}async function Se(){if(Ie||!_e())return;Ie=!0;let t=A();if(t)try{let e=await ot(t);if(!e.length)return;be({messageIds:e,token:t,docType:et})}catch{}}function Ee(){let t="inspector-id";document.addEventListener("DOMContentLoaded",()=>{let e=window.Babel;if(!e||!e.registerPlugin)return;let o=null,h=()=>{let p={},f=0;return document.querySelectorAll('script[type="text/babel"],script[type="text/jsx"]').forEach(g=>{let v=g.getAttribute("src");if(v){let L=v.split("?")[0],w=L.split("/").pop()||L;p[w]=w in p?"":L}else{f++;let L=f===1?"Inline Babel script":`Inline Babel script (${f})`;p[L]=g.getAttribute("data-filename")||`inline-${f-1}`}}),p};e.availablePlugins&&delete e.availablePlugins[t],e.registerPlugin(t,({types:p})=>({visitor:{JSXOpeningElement(f,g){let v=f.node;if(v.name&&v.name.type==="JSXMemberExpression")return;for(let y=0;y<v.attributes.length;y++){let P=v.attributes[y];if(P.type==="JSXAttribute"&&P.name&&P.name.name==="data-inspector-id")return}let L=g.file&&g.file.opts&&g.file.opts.filename||"?";o===null&&(o=h());let w=L.split("?")[0],C=w.split("/").pop()||w,T=o[L]||o[C]||w.replace(/^\/?[a-z][a-z0-9+.-]*:\/{1,2}[^/]+/i,"").replace(/^\/+/,"")||L,_=v.loc&&v.loc.start,R=_?_.line:0,i=_?_.column+1:0,u=v.name&&v.name.type==="JSXIdentifier"?v.name.name:T,b=`jsx:${T}:${u}:${R}:${i}`;v.attributes.push(p.jsxAttribute(p.jsxIdentifier("data-inspector-id"),p.stringLiteral(b)))}}}));let l="";try{let p=document.getElementById("__srcmap");if(p&&p.textContent){let f=JSON.parse(p.textContent),g=f==null?void 0:f.file;typeof g=="string"&&(l=g)}}catch{}document.querySelectorAll('script[type="text/babel"],script[type="text/jsx"]').forEach((p,f)=>{let g=p.getAttribute("data-plugins")||"";if(g.indexOf(t)<0&&p.setAttribute("data-plugins",g?`${g},${t}`:t),!p.hasAttribute("data-filename")){let v=l?`${l}#inline-${f}`:`inline-${f}`;p.setAttribute("data-filename",p.getAttribute("src")||v)}})})}var O={};G(O,{destroy:()=>ut,init:()=>X,version:()=>dt});var it=new Set(["https://comment.feishuapp.cn","https://comment.aiforce.cloud","https://comment.doubaoapps.com","https://comment.feishu.link","https://comment.feishuapp.com","https://comment.doubaowork.link","https://comment.doubao.link"]);function H(t,e){try{let o=new URL(t.src,document.URL);return!t.isConnected||t.hasAttribute("srcdoc")||!(e?o.origin===e:it.has(o.origin))||o.username||o.password?void 0:o}catch{return}}function x(){try{let t=window.__miaodaCommentIframeOrigin__;if(!t)return;let e=new URL(t);return e.protocol==="https:"&&!e.username&&!e.password&&e.origin===t?t:void 0}catch{return}}var ke="ccm-comment-bootstrap",st=x();function Ce(){return(t,e,o)=>{let h=H(t,st);return h?new Promise((l,p)=>{var C;let f=()=>{clearTimeout(w),window.removeEventListener("message",L),o.removeEventListener("abort",v)},g=T=>{f(),p(T)},v=()=>g(new Error("Comment session destroyed")),L=T=>{let _=T.data;if(T.source!==t.contentWindow||T.origin!==h.origin||(_==null?void 0:_.channel)!==ke||_.version!==1||_.type!=="waiting"||_.bootstrapSource===void 0)return;if(typeof _.bootstrapSource!="string"||!_.bootstrapSource.length||_.bootstrapSource.length>65536||typeof _.bootstrapVersion!="string"||!/^\d+\.\d+\.\d+(?:-[a-zA-Z0-9]+(?:\.[a-zA-Z0-9]+)*)?$/.test(_.bootstrapVersion)||_.bootstrapVersion.length>64||typeof _.buildId!="string"||!_.buildId.length||_.buildId.length>128){g(new Error("Invalid comment bootstrap payload"));return}f();let R=window,i=R.CCMCommentBootstrap,u=document.createElement("script");e&&(u.nonce=e),u.textContent=_.bootstrapSource;try{R.CCMCommentBootstrap=void 0,document.head.appendChild(u);let b=R.CCMCommentBootstrap;if(!b||typeof b.init!="function"||b.version!==_.bootstrapVersion||b.buildId!==_.buildId)throw new Error("Comment bootstrap blocked or version/buildId mismatch");l(b)}catch(b){R.CCMCommentBootstrap=i,p(b)}finally{u.remove()}},w=setTimeout(()=>g(new Error("Comment bootstrap announcement timed out")),15e3);if(window.addEventListener("message",L),o.addEventListener("abort",v,{once:!0}),o.aborted){v();return}(C=t.contentWindow)==null||C.postMessage({channel:ke,version:1,type:"request-bootstrap"},h.origin)}):Promise.reject(new Error("Untrusted comment iframe"))}}function Pe(t){let e;function o(){e==null||e.session.destroy()}function h(l){let{iframe:p}=l;if(!(p instanceof HTMLIFrameElement))throw new Error("A comment iframe is required");if((e==null?void 0:e.iframe)===p)return e.session;o();let f=new AbortController,g,v=new Promise((C,T)=>{let _=()=>{i(),C()},R=()=>{i(),T(new Error("Comment session destroyed"))},i=()=>{document.removeEventListener("DOMContentLoaded",_),f.signal.removeEventListener("abort",R)};f.signal.addEventListener("abort",R,{once:!0}),document.readyState==="loading"?document.addEventListener("DOMContentLoaded",_,{once:!0}):_()}).then(async()=>{if(f.signal.aborted)throw new Error("Comment session destroyed");let C=await t(l,f.signal);if(g=C,f.signal.aborted)throw C.destroy(),new Error("Comment session destroyed");return C.ready}),L=C=>{C.persisted||w.destroy()},w={ready:v,destroy(){f.abort(),g==null||g.destroy(),window.removeEventListener("pagehide",L),(e==null?void 0:e.session)===w&&(e=void 0)}};return e={iframe:p,session:w},window.addEventListener("pagehide",L),v.catch(()=>w.destroy()),w}return{init:h,destroy:o}}var at=document.currentScript instanceof HTMLScriptElement?document.currentScript.nonce:void 0,Te="__miaodaCommentRuntime__",Re=window,ct=Ce(),Le,J=(Le=Re[Te])!=null?Le:Pe(async(t,e)=>{let o=await ct(t.iframe,t.nonce,e);if(e.aborted)throw new Error("Comment session destroyed");return o.init(t)});Re[Te]=J;var dt="alpha.20261125112151";function X({iframe:t,nonce:e=at}){return J.init({iframe:t,nonce:e})}var ut=J.destroy;function Ae(){let t=()=>{let e=document.getElementById("miaoda-html-comment");if(e instanceof HTMLIFrameElement)try{X({iframe:e}).ready.catch(o=>{console.warn("[MiaodaComments] initialization failed",o)})}catch(o){console.warn("[MiaodaComments] initialization failed",o)}};document.readyState==="loading"?document.addEventListener("DOMContentLoaded",t,{once:!0}):t()}var ft=/^[MmLlHhVvCcSsQqTtAaZz0-9.,\- ]+$/,lt=/^app_[a-zA-Z0-9]+$/;function Me(t){return typeof t=="string"&&lt.test(t)?t:""}function pt(t,e){try{let o=new URL(String(t)),h=e?"https://accounts.doubao.com":"https://open.feishu.cn",l=e?"/authorize":"/open-apis/authen/v1/authorize";return o.protocol==="https:"&&!o.username&&!o.password&&o.origin===h&&o.pathname===l?o.href:""}catch{return""}}function mt(t){if(!t||typeof t!="object")return!1;let e=t;return[e.top,e.right,e.bottom,e.left].every(o=>typeof o=="number"&&Number.isFinite(o)&&o>=0)}function ht(t,e={}){var m,r,I,k;let o=H(t,e.trustedOrigin);if(!o)return()=>{};let h=(m=e.location)!=null?m:window.location,l=(r=e.fetch)!=null?r:window.fetch.bind(window),p=(I=e.navigate)!=null?I:(S=>window.location.assign(S)),f=Me((k=e.appId)!=null?k:window.appId),g=document.documentElement,v=g.style.getPropertyValue("overflow"),L=g.style.getPropertyPriority("overflow"),w=!1,C=!1,T=!1,_=!1,R=()=>{var S;(S=t.contentWindow)==null||S.postMessage({type:"ccm-share-init",pageUrl:h.href},o.origin)},i=S=>{S&&!w?(w=!0,g.style.setProperty("overflow","hidden")):!S&&w&&(w=!1,v?g.style.setProperty("overflow",v,L):g.style.removeProperty("overflow"))},u=async()=>{var s;if(C||!f)return;let S=h.hostname.toLowerCase(),E=S.endsWith(".doubao.link"),c=S.endsWith(".feishu.link");if(!(!E&&!c)){C=!0;try{let d=E?`${o.origin}/iframe/login?app_id=${encodeURIComponent(f)}&redirect_uri=${encodeURIComponent(h.href)}`:`/app/${encodeURIComponent(f)}/__runtime__/api/v1/account/login/url?acceptedPolicy=true&redirectURI=${encodeURIComponent(h.href)}`,a=await l(d,{credentials:"include",cache:"no-store"});if(!a.ok)throw new Error("LOGIN_URL_REQUEST_FAILED");let K=await a.json(),q=pt(K.status_code==="0"?(s=K.data)==null?void 0:s.loginURL:void 0,E);if(!q)throw new Error("INVALID_LOGIN_URL");p(q)}catch{C=!1}}},b=()=>{T||!f||(T=!0,p(`/app/${encodeURIComponent(f)}/runtime/page/logout?redirect=${encodeURIComponent(h.href)}`))},y=S=>{if(S.source!==t.contentWindow||S.origin!==o.origin)return;let E=S.data||{};if(E.version===1&&E.type==="ccm-share-login"){u();return}if(E.version===1&&E.type==="ccm-share-logout"){b();return}if(E.type==="ccm-share-ready"){R();return}if(E.type==="ccm-share-clip"){if(E.mode==="none")t.style.clipPath="none";else if(E.mode==="inset"&&mt(E.rect)){let{top:c,right:s,bottom:d,left:a}=E.rect;t.style.clipPath=`inset(${c}px ${s}px ${d}px ${a}px)`}else E.mode==="path"&&typeof E.path=="string"&&ft.test(E.path)&&(t.style.clipPath=`path("${E.path}")`);return}E.type==="ccm-share-scroll-lock"&&typeof E.locked=="boolean"&&i(E.locked)},P=()=>{_||(_=!0,t.removeEventListener("load",R),window.removeEventListener("message",y),window.removeEventListener("pagehide",n),i(!1))},n=S=>{S.persisted||P()};return t.addEventListener("load",R),window.addEventListener("message",y),window.addEventListener("pagehide",n),R(),P}function Be(t={}){let e=Me(window.appId),o=x();if(!e||!o)return()=>{};let h=!1,l=()=>{},p=()=>{if(h)return;let f=document.getElementById("miaoda-html-comment");f instanceof HTMLIFrameElement&&(l=ht(f,{...t,appId:e,trustedOrigin:o}))};return document.readyState==="loading"?document.addEventListener("DOMContentLoaded",p,{once:!0}):p(),()=>{h=!0,document.removeEventListener("DOMContentLoaded",p),l()}}var gt="alpha.20261125112151",vt="@lark-apaas/miaoda-coding-sdk";Ee();Be();se()&&(le(),ye());Se();Ae();return De(wt);})();
+</script><meta property="og:title" content="db"><meta property="og:image" content="https://lf3-static.bytednsdoc.com/obj/eden-cn/ylcylz_fsph_ryhs/ljhwZthlaukjlkulzlp/feisuda/avatar/11.svg"><link rel="icon" href="https://lf3-static.bytednsdoc.com/obj/eden-cn/ylcylz_fsph_ryhs/ljhwZthlaukjlkulzlp/feisuda/avatar/11.svg"><script type="application/json" id="__srcmap">{"gen":"366c7a14","file":"index.html","entries":[]}</script>
+<meta charset="utf-8" data-inspector-id="html:366c7a14:2">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" data-inspector-id="html:366c7a14:3">
+<meta name="theme-color" content="#111827" data-inspector-id="html:366c7a14:4">
+<meta name="apple-mobile-web-app-capable" content="yes" data-inspector-id="html:366c7a14:5">
+<meta name="mobile-web-app-capable" content="yes" data-inspector-id="html:366c7a14:6">
+<meta name="apple-mobile-web-app-title" content="数据库冲刺" data-inspector-id="html:366c7a14:7">
+<title>数据库原理与设计 · 期末冲刺</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{--bg:#f5f6f8;--card:#fff;--ink:#16181d;--sub:#6b7280;--line:#e5e7eb;--brand:#2563eb;--ok:#15803d;--okbg:#e8f7ee;--no:#b91c1c;--nobg:#fdecec}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font:16px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+header{position:sticky;top:0;z-index:20;background:#111827;color:#fff;padding:calc(10px + env(safe-area-inset-top)) 14px 10px}
+header h1{margin:0;font-size:17px;font-weight:600;letter-spacing:.3px}
+header .bar{margin-top:8px;height:5px;border-radius:3px;background:rgba(255,255,255,.2);overflow:hidden}
+header .bar i{display:block;height:100%;width:0;background:#4ade80;transition:width .3s}
+header .stat{margin-top:6px;font-size:12px;color:#c7cdd6;display:flex;justify-content:space-between;align-items:center}
+header .tools{display:flex;gap:8px}
+header .tools button{border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.1);color:#fff;border-radius:8px;font-size:12px;padding:5px 9px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:12px;padding:12px;max-width:1180px;margin:0 auto}
+#main{min-width:0}
+.card{background:var(--card);border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:0 1px 2px rgba(16,24,40,.06)}
+.card h3{margin:0 0 8px;font-size:15px}
+.card .sub{color:var(--sub);font-size:13px}
+.kp{display:inline-block;font-size:11px;padding:1px 8px;border-radius:20px;background:#eef2ff;color:#3538cd;margin-left:4px;vertical-align:1px}
+.bm{border-bottom:1.5px solid var(--brand);padding:0 5px;color:var(--brand);font-weight:600}
+.modal{position:fixed;inset:0;background:rgba(17,24,39,.55);z-index:60;display:none;align-items:center;justify-content:center;padding:18px}
+.modal.on{display:flex}
+.modal .panel{background:#fff;border-radius:16px;padding:16px;width:100%;max-width:420px}
+.modal h4{margin:0 0 8px;font-size:15px}
+.modal .row{margin-top:10px}
+.modal textarea{width:100%;height:120px;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:14px;font-family:inherit}
+ul.pts{margin:8px 0 0;padding-left:18px}
+ul.pts li{margin:4px 0;font-size:14.5px;color:#2b2f38}
+table{width:100%;border-collapse:collapse;font-size:13.5px;margin-top:6px}
+th,td{border-bottom:1px solid var(--line);padding:7px 4px;text-align:left}
+th{color:var(--sub);font-weight:500;font-size:12.5px}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;background:rgba(255,255,255,.96);backdrop-filter:blur(8px);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;border:0;background:none;padding:9px 2px 8px;font-size:11px;color:#6b7280;display:flex;flex-direction:column;align-items:center;gap:2px}
+nav button b{font-size:16px;font-weight:400;line-height:1}
+nav button.on{color:var(--brand);font-weight:600}
+.q{padding:2px 0 14px;border-bottom:1px solid var(--line);margin-bottom:14px}
+.q:last-child{border-bottom:0;margin-bottom:0}
+.q .n{font-size:12px;color:var(--sub);margin-bottom:4px}
+.q .stem{font-size:15.5px;line-height:1.7;margin-bottom:9px}
+.opt{display:flex;gap:9px;align-items:flex-start;padding:10px 11px;border:1px solid var(--line);border-radius:11px;margin-bottom:7px;font-size:14.5px;line-height:1.55;background:#fff}
+.opt:active{background:#f3f4f6}
+.opt .k{flex:0 0 20px;height:20px;border-radius:50%;background:#f3f4f6;color:#4b5563;font-size:12px;display:flex;align-items:center;justify-content:center;margin-top:1px}
+.opt.ok{border-color:#86efac;background:var(--okbg)}
+.opt.ok .k{background:var(--ok);color:#fff}
+.opt.no{border-color:#fca5a5;background:var(--nobg)}
+.opt.no .k{background:var(--no);color:#fff}
+.ans{font-size:14px;color:#1f2937;background:#f8fafc;border-left:3px solid var(--brand);border-radius:8px;padding:8px 10px;margin-top:8px;white-space:pre-wrap;line-height:1.7;font-family:inherit}
+.ans b{color:var(--brand)}
+.ansbox{margin-top:10px;background:#f8fafc;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.al{font-size:14.5px;margin-bottom:2px}
+.al b{color:var(--brand)}
+.basis{font-size:13.5px;color:#374151;margin-top:8px;line-height:1.7}
+.basis .lab{display:inline-block;font-size:12px;color:var(--brand);background:#eef2ff;border-radius:6px;padding:1px 7px;margin-right:6px;font-weight:600}
+ul.ds{margin:4px 0 0;padding-left:18px}
+ul.ds li{margin:5px 0;font-size:13.5px;line-height:1.6}
+ul.ds em{display:block;font-style:normal;color:var(--sub);font-size:12.5px;margin-top:1px}
+.row{display:flex;gap:8px;margin-top:8px}
+.row input{flex:1;min-width:0;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:15px;background:#fff}
+.btn{border:0;border-radius:10px;padding:10px 14px;font-size:14px;background:var(--brand);color:#fff;font-weight:500}
+.btn.ghost{background:#eef2ff;color:#3538cd}
+.btn.j{flex:1;background:#f3f4f6;color:#111827;font-weight:600;padding:12px}
+.btn.j.ok{background:var(--ok);color:#fff}
+.btn.j.no{background:var(--no);color:#fff}
+.mini{font-size:12.5px;color:var(--sub);margin-top:8px}
+.fold{margin-top:8px}
+.fold summary{font-size:13.5px;color:var(--brand);cursor:pointer;list-style:none;padding:6px 0}
+.fold summary::-webkit-details-marker{display:none}
+.fold summary:before{content:"▸ ";}
+.fold[open] summary:before{content:"▾ ";}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:84px;background:rgba(17,24,39,.92);color:#fff;font-size:13.5px;padding:9px 16px;border-radius:20px;opacity:0;transition:.25s;pointer-events:none;z-index:50}
+.toast.on{opacity:1}
+.empty{text-align:center;color:var(--sub);font-size:14px;padding:40px 0}
+#kpbar{position:sticky;top:76px;align-self:start;display:flex;flex-direction:column;gap:12px;max-height:calc(100vh - 90px);overflow-y:auto}
+#kpbar details{border-top:1px solid var(--line);padding:6px 0}
+#kpbar details summary{font-size:13.5px;cursor:pointer;color:#1f2937}
+#kpbar details ul.pts{padding-left:16px}
+#mask{position:fixed;inset:0;background:rgba(17,24,39,.4);z-index:44;display:none}
+@media (max-width:959px){
+  .layout{display:block;padding:12px}
+  #kpbar{position:fixed;top:0;right:0;bottom:0;width:82%;max-width:320px;z-index:45;background:var(--bg);transform:translateX(100%);transition:transform .25s;overflow-y:auto;padding:12px;max-height:none}
+  body.drawer #kpbar{transform:none}
+  body.drawer #mask{display:block}
+}
+/* 分层徽章 / 考点分组条 / 层级筛选 */
+.lv{display:inline-block;font-size:10.5px;padding:0 6px;border-radius:20px;margin-left:4px;font-weight:600;vertical-align:1.5px}
+.lv.l1{background:#fee2e2;color:#b91c1c}
+.lv.l2{background:#e0edff;color:#1d4ed8}
+.lv.l3{background:#f1f5f9;color:#64748b}
+.st{color:#f59e0b;font-size:12px;margin-left:3px}
+.grpbar{display:flex;align-items:center;gap:8px;margin:16px 0 8px;font-size:12.5px;font-weight:600;color:#374151}
+.grpbar:before{content:"";width:3px;height:13px;background:var(--brand);border-radius:2px;flex:0 0 auto}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 2px}
+.chips button{border:1px solid var(--line);background:#fff;color:#4b5563;border-radius:20px;font-size:12px;padding:5px 11px}
+.chips button.on{background:var(--brand);border-color:var(--brand);color:#fff}
+.q.hide{display:none}
+nav button{font-size:10px;padding:8px 1px 7px}
+nav button b{font-size:15px}
+</style>
+</head>
+<body data-inspector-id="html:366c7a14:8">
+<header data-inspector-id="html:366c7a14:9">
+  <h1 data-inspector-id="html:366c7a14:10">数据库原理与设计 · 期末冲刺</h1>
+  <div class="bar" data-inspector-id="html:366c7a14:11"><i id="pbar" data-inspector-id="html:366c7a14:12"></i></div>
+  <div class="stat" data-inspector-id="html:366c7a14:13"><span id="ptxt" data-inspector-id="html:366c7a14:14">已练 0 / 0</span><span id="wtxt" data-inspector-id="html:366c7a14:15">错题 0</span><span class="tools" data-inspector-id="html:366c7a14:16"><button id="bkp" data-inspector-id="html:366c7a14:17">📖 考点</button></span></div>
+</header>
+<div id="useguide" style="margin:8px 12px 0;font-size:13px" data-inspector-id="html:366c7a14:18">
+  <details style="border:1px dashed #d8e2f0;border-radius:8px;padding:8px 10px;background:#f7faff" data-inspector-id="html:366c7a14:19">
+    <summary style="cursor:pointer;color:#3b6ea5;font-weight:600" data-inspector-id="html:366c7a14:20">📖 使用说明（怎么刷、怎么备份）</summary>
+    <ol style="line-height:1.9;margin:8px 0 0 18px;padding:0;color:#4a5a70" data-inspector-id="html:366c7a14:21">
+      <li data-inspector-id="html:366c7a14:22">底部切分区：考点 / ★重点 / 单选 / 判断 / 简答 / SQL / 应用 / 错题。</li>
+      <li data-inspector-id="html:366c7a14:23">每题都带层级：红「必会」= 考前必须拿下，蓝「掌握」= 会做就行，灰「了解」= 有余力再看；★ 是从各分区抽出来的重点题。</li>
+      <li data-inspector-id="html:366c7a14:24">题按考点分组，同一考点的重复题已合并；每个分区顶部能按层级筛，先刷「必会」再刷「掌握」。</li>
+      <li data-inspector-id="html:366c7a14:25">推荐路径：★重点页先过一遍 → 单选/判断刷必会 → 清错题本 → 简答/SQL/应用动笔写。</li>
+      <li data-inspector-id="html:366c7a14:26">客观题点选即判分，答错自动进「错题」；简答、SQL、应用是折叠式，先写再点开对照。</li>
+      <li data-inspector-id="html:366c7a14:27">进度存在这台设备的浏览器里；换设备前用「复制备份码」留底，粘贴即可恢复。</li>
+    </ol>
+  </details>
+</div>
+<div class="layout" data-inspector-id="html:366c7a14:28">
+  <main id="main" data-inspector-id="html:366c7a14:29"></main>
+  <aside id="kpbar" data-inspector-id="html:366c7a14:30"></aside>
+</div>
+<div id="mask" data-inspector-id="html:366c7a14:31"></div>
+<nav data-inspector-id="html:366c7a14:32">
+  <button data-t="map" class="on" data-inspector-id="html:366c7a14:33"><b data-inspector-id="html:366c7a14:34">◎</b><span data-inspector-id="html:366c7a14:35">考点</span></button>
+  <button data-t="star" data-inspector-id="html:366c7a14:36"><b data-inspector-id="html:366c7a14:37">★</b><span data-inspector-id="html:366c7a14:38">重点</span></button>
+  <button data-t="choice" data-inspector-id="html:366c7a14:39"><b data-inspector-id="html:366c7a14:40">①</b><span data-inspector-id="html:366c7a14:41">单选</b></button>
+  <button data-t="judge" data-inspector-id="html:366c7a14:42"><b data-inspector-id="html:366c7a14:43">②</b><span data-inspector-id="html:366c7a14:44">判断</span></button>
+  <button data-t="short" data-inspector-id="html:366c7a14:45"><b data-inspector-id="html:366c7a14:46">③</b><span data-inspector-id="html:366c7a14:47">简答</span></button>
+  <button data-t="sql" data-inspector-id="html:366c7a14:48"><b data-inspector-id="html:366c7a14:49">④</b><span data-inspector-id="html:366c7a14:50">SQL</span></button>
+  <button data-t="app" data-inspector-id="html:366c7a14:51"><b data-inspector-id="html:366c7a14:52">⑤</b><span data-inspector-id="html:366c7a14:53">应用</b></button>
+  <button data-t="wrong" data-inspector-id="html:366c7a14:54"><b data-inspector-id="html:366c7a14:55">✕</b><span data-inspector-id="html:366c7a14:56">错题</b></button>
+</nav>
+<div class="toast" id="toast" data-inspector-id="html:366c7a14:57"></div>
+<div class="modal" id="modal" data-inspector-id="html:366c7a14:58">
+  <div class="panel" data-inspector-id="html:366c7a14:59">
+    <h4 id="mtitle" data-inspector-id="html:366c7a14:60">恢复进度</h4>
+    <textarea id="mtext" placeholder="把备份码粘贴到这里" data-inspector-id="html:366c7a14:61"></textarea>
+    <div class="row" style="display:flex;gap:8px" data-inspector-id="html:366c7a14:62">
+      <button class="btn" id="mok" data-inspector-id="html:366c7a14:63">恢复</button>
+      <button class="btn ghost" id="mcancel" data-inspector-id="html:366c7a14:64">取消</button>
+    </div>
+  </div>
+</div>
+<script>
+const D = {
+  chapters: [
+  {"title":"第1章 数据库系统概述（约 10 分）","scope":"1.1 数据库系统概述、1.2 数据模型、1.3 三级模式与二级映像。","points":["四个基本概念：数据（描述事物的符号记录）、数据库（长期存储、有组织、可共享的数据集合）、DBMS（位于用户与操作系统之间的数据管理软件）、数据库系统 DBS = 数据库 + DBMS + 应用程序 + DBA + 用户 + 硬件","DBMS 六功能：数据定义、数据组织存储和管理、数据操纵、事务管理与运行管理（并发控制与恢复）、数据库建立与维护、其他（通信接口）","数据管理三阶段：人工管理（不保存、无共享、无独立性）→ 文件系统（可保存、面向应用、共享差冗余大、独立性低）→ 数据库系统（整体结构化、共享高冗余低、独立性高、DBMS 统一管理）","数据库系统四大特点：数据结构化（与文件系统的根本区别）、共享性高冗余度低易扩充、数据独立性高、由 DBMS 统一管理和控制","数据模型三要素：数据结构（静态）、数据操作（动态）、完整性约束","概念模型六术语：实体、属性、码、域、实体型（表头/格式）、实体集（同类型实体的集合）；联系分 1:1、1:n、m:n","关系模型六名词：关系（表）、元组（行）、属性（列）、码（候选码/主码/外码）、域（取值范围）、分量（一格）","三级模式：外模式（子模式/用户模式，多个）、模式（逻辑模式/概念模式，一个）、内模式（存储模式/物理模式，一个）","二级映像就是那两条独立性：外模式/模式映像 → 逻辑独立性（模式变了外模式不变）；模式/内模式映像 → 物理独立性（内模式变了模式不变）","DBA 职责：决定信息内容与结构、决定存储结构与存取策略、定义安全性与完整性约束、监控运行与备份恢复、重组与重构"]},
+  {"title":"第2章 SQL 语言（约 25 分）","scope":"2.1 概述、2.2 数据定义、2.3 数据查询（单表/分组/连接/子查询/集合）、2.4 数据维护、2.5 索引与视图。","points":["SQL 四类：DDL（CREATE/ALTER/DROP/TRUNCATE）、DML（INSERT/UPDATE/DELETE）、DQL（SELECT）、DCL（GRANT/REVOKE）。判据是改结构还是改数据，UPDATE 属 DML","SELECT 六子句书写顺序：SELECT-FROM-WHERE-GROUP BY-HAVING-ORDER BY；执行顺序：FROM→WHERE→GROUP BY→HAVING→SELECT→ORDER BY→LIMIT","WHERE 五类条件：比较、BETWEEN a AND b（闭区间）、IN、LIKE（% 任意长度、_ 恰好一个字符）、IS NULL（= NULL 永远查不到）","聚合与分组：COUNT/SUM/AVG/MAX/MIN 除 COUNT(*) 外忽略 NULL；WHERE 筛行不能带聚合，HAVING 筛组可带聚合；GROUP BY 后 SELECT 只能出现分组列和聚合函数","连接：INNER JOIN 只留匹配行；LEFT JOIN 保左表、右表缺的补 NULL；外连接中右表过滤条件必须写 ON，写进 WHERE 会退化成内连接","子查询：标量（配 = > <）、IN、EXISTS；NOT IN 遇 NULL 会静默返回空集，一律用 NOT EXISTS；全部/没有类题用双重 NOT EXISTS","集合运算：UNION 去重、UNION ALL 不去重；列数、类型、顺序一致，结果列名取第一个 SELECT，ORDER BY 写最后","数据维护：INSERT INTO t(列) VALUES(…)、UPDATE t SET … WHERE（漏 WHERE 即全表改）、DELETE FROM t WHERE …","索引：CREATE [UNIQUE] INDEX idx ON t(列) / DROP INDEX idx ON t；最左前缀原则；区分度低、频繁更新的列不宜建索引","视图：CREATE VIEW v AS SELECT … / DROP VIEW；只存定义不存数据；列名来自 SELECT 列表，表达式列必须起别名；只有行列子集视图可更新；WITH CHECK OPTION 限制写入"]},
+  {"title":"第3章 数据库编程（约 8 分）","scope":"3.1 编程基础、3.2 控制流与存储函数、3.3 存储过程、3.4 游标与异常处理。","points":["存储函数语法：DELIMITER 改结束符 → CREATE FUNCTION 名(参数 类型) → RETURNS 返回类型 → BEGIN … RETURN 值； END → DELIMITER ;","函数与过程的区别：函数必须 RETURN 一个值、可在 SELECT 中调用；过程用 CALL 调用、参数可 IN/OUT/INOUT","控制流：IF…THEN…ELSEIF…ELSE…END IF；CASE WHEN；WHILE…DO…END WHILE；LOOP/REPEAT","游标四步：DECLARE 游标 CURSOR FOR 查询 → OPEN → FETCH 取一行 → CLOSE；配合 CONTINUE HANDLER FOR NOT FOUND 判结束","异常处理：DECLARE 处理器 HANDLER FOR 错误条件 动作（CONTINUE/EXIT）","存储函数题的标准答法就是：算表达式 → ROUND 保留小数 → 返回；分支题用 IF 或 CASE 分单价"]},
+  {"title":"第4章 关系模型基本理论（约 12 分）","scope":"4.1 基本概念、4.2 完整性约束与触发器、4.3 关系代数、4.4 元组关系运算。","points":["关系代数五基本运算：并 ∪、差 −、笛卡尔积 ×、选择 σ、投影 π；导出运算：交 ∩、连接 ⋈、除法","画法口诀：先 σ 筛行 → 再 ⋈ 连接 → 最后 π 选列；顺序写反结果就对不上","自然连接：自动按同名属性等值连接并去掉重复列；等值连接要写条件","完整性三类：实体完整性（主键非空且唯一）、参照完整性（外码取值来自被参照关系主码或为空）、用户定义完整性（业务规则）","触发器：CREATE TRIGGER … BEFORE/AFTER INSERT/UPDATE/DELETE ON 表 FOR EACH ROW；用 NEW/OLD 引用新旧元组","关系代数与 SQL 对应：σ 对应 WHERE、π 对应 SELECT 列表、⋈ 对应 JOIN、∪ 对应 UNION"]},
+  {"title":"第5章 数据库安全性（约 8 分）","scope":"5.1 概述、5.2 用户标识与存取控制（DAC/MAC）、5.3 视图机制、5.4 审计、5.6 加密、5.7 MySQL 用户权限角色。","points":["DAC 自主存取控制：GRANT 权限 ON 对象 TO 用户、REVOKE 权限 ON 对象 FROM 用户；字段级写成 UPDATE(price)","MAC 强制存取控制：给数据和用户打敏感度标记，按标记规则强制比对，用户不能自主决定能看什么，安全性更高","角色：CREATE ROLE r → GRANT 权限 ON 表 TO r → GRANT r TO 用户；回收用 REVOKE 权限 ON 表 FROM r","视图机制做字段级隔离：建只含公开列的视图，只授视图 SELECT 权限，不授基表权限","其他手段：用户标识与认证、审计日志、数据加密、统计数据库推理控制","标准 SQL 语句：CREATE USER 用户名@主机 IDENTIFIED BY '密码'；DROP USER 用户名"]},
+  {"title":"第6章 事务与并发控制（约 10 分）","scope":"6.1 事务、6.2 ACID、6.3 并发问题与隔离级别、6.4 封锁与封锁协议、6.5 两段锁、6.6 MySQL 锁。","points":["事务 ACID：原子性（要么全做要么全不做）、一致性（满足完整性约束）、隔离性（并发事务互不干扰）、持久性（提交后永久生效）","四类并发问题：丢失更新、脏读（读未提交数据）、不可重复读（同事务两次读不同）、幻读（多出/少了行）","隔离级别四级：读未提交 → 读已提交 → 可重复读 → 可串行化；级别越高越安全、并发越差","封锁类型：X 锁（排他，写）、S 锁（共享，读）；三级封锁协议依次解决丢失更新、脏读、不可重复读","两段锁协议：所有加锁在解锁之前（扩展段 + 收缩段），遵守 2PL 是可串行化的充分条件","隔离级别与业务的取舍：扣库存类写操作要用较高级别并加锁，只读浏览可用较低级别换取并发"]},
+  {"title":"第7章 故障恢复（约 7 分）","scope":"7.1 概述、7.2 故障种类、7.3 备份与日志、7.4 恢复策略、7.5 检查点、7.6 MySQL 备份恢复。","points":["三类故障：事务故障（回滚该事务）、系统故障（内存数据丢失但磁盘完好）、介质故障（磁盘损坏，最严重）","备份分类：静态转储（一致副本但降低可用性）vs 动态转储（不中断业务但必须同时记日志）；海量转储 vs 增量转储","日志原则：先写日志再写数据库（WAL）；日志与后备副本必须分开存放，否则磁盘损坏一起丢","恢复策略：事务故障 UNDO；系统故障 UNDO + REDO；介质故障 装入副本 + 重做日志","检查点：定期把内存数据刷盘并记检查点，恢复时只需从检查点开始重做，缩短恢复时间","备份方案要考虑：周期与保留份数、转储方式、日志、存放位置、恢复分工、检查点"]},
+  {"title":"第8章 E-R 模型设计（约 8 分）","scope":"8.1 概念模型、8.2 E-R 图三要素、8.3 弱实体与识别联系、8.4 E-R 转关系模式。","points":["E-R 三要素：实体（矩形）、属性（椭圆）、联系（菱形）；主键属性下加下划线","三种联系：1:1（班级与班长）、1:n（班级与学生）、m:n（学生与课程，联系本身可能带属性如成绩）","弱实体：不能脱离强实体独立存在，只有部分键（同一强实体范围内唯一），靠识别联系挂在强实体上，如寄存记录依附包裹","判断弱实体的两条依据：不能独立存在 + 标识只在父实体范围内唯一（部分键）","E-R 转关系三规则：1:1 合并到任一端；1:n 合并到 n 端（加外键）；m:n 必须独立成表，主键为两端主键组合","联系的属性：m:n 联系的属性放进独立表；1:n 联系属性可并入 n 端"]},
+  {"title":"第9章 规范化设计理论（约 12 分）","scope":"9.1 存储异常、9.2 函数依赖、9.3 候选键与闭包、9.4 范式与分解。","points":["函数依赖：完全函数依赖、部分函数依赖（依赖候选键的一部分）、传递函数依赖（A→B→C 且 B 不决定 A）","求候选键：闭包算法。从属性集 X 出发，反复用 F 中的依赖把右部属性加进来，直到不再增加；若 X+ = U 则 X 是超键，去掉多余属性得候选键","范式判定：1NF（每个分量不可再分）、2NF（无部分依赖）、3NF（无传递依赖）、BCNF（每个决定因素都是候选键）","判定套路：先求候选键 → 看有没有部分依赖（有则只到 1NF）→ 再看有没有传递依赖（有则只到 2NF）→ 都没有就是 3NF","分解目标：无损连接 + 保持函数依赖；常用做法是按函数依赖分组，每个依赖的右部属性与左部放一张表","存储异常三类：插入异常、删除异常、更新异常（冗余导致），规范化就是为了消除它们"]},
+  {"title":"第10章 数据库设计（约 5 分）","scope":"10.1 概述、10.2 需求分析、10.3 概念结构设计、10.4 逻辑结构设计、10.5 实施与运行维护。","points":["设计六阶段：需求分析 → 概念结构设计 → 逻辑结构设计 → 物理结构设计 → 数据库实施 → 运行与维护","概念结构设计工具是 E-R 图；逻辑结构设计是把 E-R 图转成关系模式并用范式优化","E-R 转关系：1:1 可合并、1:n 并入 n 端、m:n 独立成表；转换后要检查是否满足范式","运行维护不等于设计结束：监视性能、重组（不改逻辑只调物理存储）、重构（改逻辑结构），是设计工作的继续","物理设计内容：选存储结构、建索引、确定存取路径、分配存储空间"]}
+],
+  score: [
+  ["第1章","数据库系统概述","10 分","概念题，背四级结构"],
+  ["第2章","SQL 语言","25 分","分值最重，模板必默写"],
+  ["第3章","数据库编程","8 分","存储函数模板题"],
+  ["第4章","关系模型理论","12 分","关系代数 + 完整性"],
+  ["第5章","数据库安全性","8 分","GRANT/REVOKE/角色"],
+  ["第6章","事务并发控制","10 分","ACID 与隔离级别简答"],
+  ["第7章","故障恢复","7 分","备份与日志简答"],
+  ["第8章","E-R 模型","8 分","弱实体 + 转关系"],
+  ["第9章","规范化理论","12 分","求候选键 + 判范式"],
+  ["第10章","数据库设计","5 分","六阶段与转换规则"]
+],
+  strategy: [
+  "客观题（单选 + 判断）背结论：三级模式与二级映像、完整性与约束、隔离级别、备份恢复、范式判定条件，都是书上的标准表述，认准关键词就能选对。",
+  "简答题背骨架：每题写成「一句总起 + 3 到 5 个编号要点 + 一句收尾」，考试按要点给分，只写大白话不给分。",
+  "SQL 题背 9 个模板：建表、ALTER、索引、视图、聚合分组、连接、子查询、权限、存储函数，一套模板换表名就能用。",
+  "关系代数与范式是纯算法：σ 筛行 → ⋈ 连接 → π 选列；求候选键先算闭包再看部分/传递依赖，练三遍就稳。",
+  "考前把错题本过一遍，错题本里每道题都带关联考点，点进去就能回到对应章节的知识点。"
+],
+  q: {
+  choice: [
+    {"q":"数据库中全体数据的逻辑结构和特征的描述是（ ）。","o":["外模式","模式","内模式","视图"],"a":"B","e":"模式（逻辑模式/概念模式）描述全体数据的逻辑结构，全库只有一个","kp":"概述","oi":12,"lv":1,"star":1},
+    {"q":"保证数据逻辑独立性的是（ ）。","o":["外模式/模式映像","模式/内模式映像","模式","内模式"],"a":"A","e":"外模式/模式映像保护外模式，模式变了外模式不变，这就是逻辑独立性","kp":"概述","oi":15,"lv":1,"star":1},
+    {"q":"当模式发生变化时，DBA 通过修改（ ），使外模式保持不变，从而应用程序不必修改。","o":["外模式","内模式","外模式/模式映像","模式/内模式映像"],"a":"C","e":"要保住外模式，就要改两端是外模式和模式的这个映像","kp":"概述","oi":16,"lv":1,"star":1},
+    {"q":"数据库系统与文件系统最根本的区别是（ ）。","o":["数据可长期保存","数据整体结构化","数据由程序管理","数据量更大"],"a":"B","e":"文件系统单条记录内部也有结构，但要到数据库系统才实现整体结构化，这是两者的根本区别","kp":"概述","oi":0,"lv":1,"star":0},
+    {"q":"数据库中存储的基本对象是（ ）。","o":["数据","记录","字段","文件"],"a":"A","e":"数据是描述事物的符号记录，是数据库中存储的基本对象；记录只是数据的组织形式","kp":"概述","oi":1,"lv":1,"star":0},
+    {"q":"一个数据库可以有多个（ ）。","o":["模式","内模式","外模式","存储结构"],"a":"C","e":"外模式面向不同用户可以有多个，模式和内模式各只有一个","kp":"概述","oi":13,"lv":1,"star":0},
+    {"q":"下列不属于 DBMS 功能的是（ ）。","o":["数据定义","并发控制","编译应用程序","数据库恢复"],"a":"C","e":"编译应用程序属于程序设计语言环境的工作，不是 DBMS 的六项功能之一","kp":"概述","oi":2,"lv":2,"star":0},
+    {"q":"用二维表来表示实体以及实体之间联系的数据模型是（ ）。","o":["层次模型","网状模型","关系模型","面向对象模型"],"a":"C","e":"关系模型的数据结构就是二维表，这是它最基本的规定","kp":"概述","oi":7,"lv":2,"star":0},
+    {"q":"下列对应关系正确的是（ ）。","o":["外模式——数据的物理存储方式","模式——用户看到的数据视图","内模式——数据的物理存储结构","内模式——全局逻辑结构"],"a":"C","e":"内模式就是存储模式，描述物理存储结构和存取方法","kp":"概述","oi":17,"lv":2,"star":0},
+    {"q":"DBMS 在计算机系统中的位置是（ ）。","o":["操作系统之下","用户与操作系统之间","应用程序之上、操作系统之下都算","硬件之上、操作系统之下"],"a":"B","e":"DBMS 是位于用户与操作系统之间的一层数据管理软件，这是教材标准表述","kp":"概述","oi":4,"lv":3,"star":0},
+    {"q":"数据模型三要素中，描述系统静态特性的是（ ）。","o":["数据结构","数据操作","完整性约束","数据独立性"],"a":"A","e":"数据结构描述静态特性，数据操作描述动态特性，完整性约束是一组规则","kp":"概述","oi":6,"lv":3,"star":0},
+    {"q":"关系模型中，表中的一行称为（ ）。","o":["属性","元组","域","关系"],"a":"B","e":"元组是行、属性是列、分量是一格，这是关系模型的三个基本名词","kp":"概述","oi":10,"lv":3,"star":0},
+    {"q":"table_1 INNER JOIN table_2 的结果集（ ）。","o":["包括 table_1 中的所有行，不包括 table_2 的不匹配行","包括 table_2 中的所有行，不包括 table_1 的不匹配行","包括两个表的所有行","只包括 table_1 和 table_2 满足条件的行"],"a":"D","e":"内连接只保留两表都匹配的行；保留一侧全部行的是外连接","kp":"SQL","oi":25,"lv":1,"star":1},
+    {"q":"SELECT 语句各子句的执行顺序，最先执行的是（ ）。","o":["SELECT","FROM","WHERE","ORDER BY"],"a":"B","e":"先 FROM 找到表，再 WHERE 筛行，最后才 SELECT 选列、ORDER BY 排序","kp":"SQL","oi":30,"lv":1,"star":1},
+    {"q":"A LEFT JOIN B ON ... WHERE B.列 = 'x'，实际效果是（ ）。","o":["保留 A 全部行并过滤 B","退化成内连接，A 中未匹配的行被丢掉","保留 B 全部行","语法错误无法执行"],"a":"B","e":"右表条件写进 WHERE 会把未匹配产生的 NULL 行干掉，等于内连接；要过滤右表应写 ON","kp":"SQL","oi":31,"lv":1,"star":1},
+    {"q":"视图可以执行 INSERT/UPDATE/DELETE 的条件是（ ）。","o":["任意视图都可以","行列子集视图（单表、不含聚合/DISTINCT/GROUP BY/UNION）","只要建视图时加了 WITH CHECK OPTION","必须有索引"],"a":"B","e":"只有行列子集视图可更新；含聚合、分组、去重、集合运算的视图只读","kp":"SQL","oi":35,"lv":1,"star":1},
+    {"q":"在 SELECT 语句中，可以使用（ ）子句，将结果集中的数据行根据选择列的值进行逻辑分组。","o":["LIMIT","GROUP BY","WHERE","ORDER BY"],"a":"B","e":"GROUP BY 负责分组，LIMIT 截行、WHERE 筛行、ORDER BY 排序","kp":"SQL","oi":21,"lv":1,"star":0},
+    {"q":"修改表结构的 SQL 命令是（ ）。","o":["MODIFY TABLE","MODIFY STRUCTURE","ALTER TABLE","ALTER STRUCTURE"],"a":"C","e":"ALTER 才是改结构的命令，MODIFY 只是它的子句，另两个是拼出来的假语法","kp":"SQL","oi":23,"lv":1,"star":0},
+    {"q":"查询比计算机系学生平均年龄大的学生姓名，正确的是（ ）。","o":["SELECT Sname FROM Student WHERE Sage > (SELECT AVG(Sage) FROM Student);","SELECT Sname FROM Student WHERE Sage > AVG(SELECT Sage FROM Student);","SELECT Sname FROM Student WHERE AVG(Sage) > (SELECT Sage FROM Student);","SELECT Sname FROM Student WHERE Sage > (SELECT AVG(Sage) FROM Student WHERE Sdept = 'CS');"],"a":"D","e":"子查询里必须限定 Sdept='CS'，否则算的是全校平均年龄","kp":"SQL","oi":24,"lv":1,"star":0},
+    {"q":"下列不属于数据定义功能的 SQL 语句是（ ）。","o":["UPDATE","CREATE TABLE","CREATE VIEW","ALTER TABLE"],"a":"A","e":"UPDATE 改的是表里的数据，属于 DML；判据是改结构还是改数据","kp":"SQL","oi":27,"lv":1,"star":0},
+    {"q":"有表 student(NO char(4) NOT NULL, NAME char(8) NOT NULL, SEX char(2), AGE int)，能成功插入的行是（ ）。","o":["('1031','曾华',男,23)","('1031','曾华',NULL,NULL)","(NULL,'曾华',男,23)","('1031',NULL,男,23)"],"a":"B","e":"NO 和 NAME 都要求非空，SEX 与 AGE 可空；A 的男没加引号，C、D 违反非空","kp":"SQL","oi":28,"lv":1,"star":0},
+    {"q":"WHERE 子句中用于匹配 0 到多个字符的通配符是（ ）。","o":["*","%","-","?"],"a":"B","e":"% 匹配任意长度（含 0 个）字符，_ 只匹配恰好一个字符","kp":"SQL","oi":26,"lv":2,"star":0},
+    {"q":"子查询结果中含 NULL 时，NOT IN 的行为是（ ）。","o":["正常返回所有不在集合的行","静默返回空集","报语法错误","自动忽略 NULL"],"a":"B","e":"NOT IN 与 NULL 比较结果为未知，整条条件不成立，所以返回空集，应改用 NOT EXISTS","kp":"SQL","oi":32,"lv":2,"star":0},
+    {"q":"删除表结构连同全部数据，应使用（ ）。","o":["DELETE FROM 表","TRUNCATE TABLE 表","DROP TABLE 表","ALTER TABLE 表 DROP 列"],"a":"C","e":"DROP 连锅端；TRUNCATE 只清数据保留结构；DELETE 逐行删但保留结构","kp":"SQL","oi":34,"lv":2,"star":0},
+    {"q":"MySQL 安装目录下，一定会被 MySQL 读取的配置文件是（ ）。","o":["my-large.ini","my-medium.ini","my.ini","my-samll.ini"],"a":"C","e":"数据量大中小三种 ini 是按需手动指定的，my.ini 是默认必读的","kp":"SQL","oi":20,"lv":3,"star":0},
+    {"q":"创建存储函数时必须包含的关键字是（ ）。","o":["RETURNS 与 RETURN","OUT 与 INOUT","CALL 与 EXEC","CURSOR 与 FETCH"],"a":"A","e":"函数用 RETURNS 声明返回类型、用 RETURN 返回结果；CALL 是调用过程，游标是另一套","kp":"编程","oi":37,"lv":2,"star":0},
+    {"q":"DELIMITER 的作用是（ ）。","o":["分割字符串","临时修改语句结束符，便于写多条语句的函数体","定义分隔符字段","改变字符集"],"a":"B","e":"函数体内部有分号，先把结束符改成 @@ 之类，写完再改回分号","kp":"编程","oi":38,"lv":2,"star":0},
+    {"q":"调用存储过程应使用（ ）。","o":["SELECT 过程名(...)","CALL 过程名(...)","EXEC 过程名(...)","RUN 过程名(...)"],"a":"B","e":"过程用 CALL 调用；函数则可以直接写在 SELECT 里当表达式用","kp":"编程","oi":39,"lv":2,"star":0},
+    {"q":"存储函数与存储过程最主要的区别是（ ）。","o":["函数必须在 SELECT 中调用","函数必须用 RETURN 返回一个值，过程可以不返回值","过程不能带参数","函数不能有 BEGIN...END"],"a":"B","e":"函数有 RETURNS 类型且必须 RETURN 值；过程用 CALL，参数可 IN/OUT/INOUT","kp":"编程","oi":41,"lv":2,"star":0},
+    {"q":"游标读到结果集末尾时需要处理的异常，通常用（ ）捕获。","o":["CONTINUE HANDLER FOR NOT FOUND","TRY...CATCH","IF NOT FOUND THEN","EXCEPTION WHEN OTHERS"],"a":"A","e":"MySQL 用 DECLARE CONTINUE HANDLER FOR NOT FOUND 设置结束标志，这是游标循环的标准写法","kp":"编程","oi":42,"lv":2,"star":0},
+    {"q":"游标中取出一行数据的语句是（ ）。","o":["DECLARE","OPEN","FETCH","CLOSE"],"a":"C","e":"游标四步：DECLARE 声明 → OPEN 打开 → FETCH 取一行 → CLOSE 关闭","kp":"编程","oi":40,"lv":3,"star":0},
+    {"q":"关系代数中的选择运算 σ 对应 SQL 中的（ ）。","o":["SELECT 列表","WHERE 子句","JOIN 子句","ORDER BY"],"a":"B","e":"σ 按条件筛行，对应 WHERE；π 选列，才对应 SELECT 列表","kp":"关系理论","oi":44,"lv":1,"star":1},
+    {"q":"实体完整性要求（ ）。","o":["主键不能为空且不能重复","外码必须来自被参照关系的主码","业务规则由用户定义","所有列都不能为空"],"a":"A","e":"实体完整性管主键非空唯一；外码那条叫参照完整性","kp":"关系理论","oi":47,"lv":1,"star":1},
+    {"q":"下列不属于关系代数基本运算的是（ ）。","o":["并","差","笛卡尔积","连接"],"a":"D","e":"五种基本运算是并、差、笛卡尔积、选择、投影；连接、交、除法都是导出运算","kp":"关系理论","oi":43,"lv":1,"star":0},
+    {"q":"参照完整性约束的是（ ）。","o":["主键取值","外码取值必须存在于被参照关系的主码中或为空","属性的取值范围","元组的个数"],"a":"B","e":"参照完整性就是外码不能乱填，只能引用别人已有的主码值或为空","kp":"关系理论","oi":48,"lv":1,"star":0},
+    {"q":"写关系代数表达式时正确的顺序是（ ）。","o":["先 π 选列，再 ⋈ 连接，最后 σ 筛行","先 σ 筛行，再 ⋈ 连接，最后 π 选列","先 ⋈ 连接，再 σ，再 π","顺序无所谓，结果一样"],"a":"B","e":"先用 σ 缩小行集，再连接，最后 π 输出需要的列，这样既不会连错也不会丢条件","kp":"关系理论","oi":49,"lv":2,"star":0},
+    {"q":"自然连接与等值连接的区别是（ ）。","o":["自然连接必须写连接条件","自然连接按同名属性自动等值连接并去掉重复列","等值连接不需要条件","两者完全相同"],"a":"B","e":"自然连接是特殊的等值连接：自动找同名属性、去掉重复的属性列","kp":"关系理论","oi":46,"lv":3,"star":0},
+    {"q":"触发器与普通约束相比，最大的特点是（ ）。","o":["只能做查询","能对增删改事件自动执行一段动作代码","不需要定义在表上","只能用于视图"],"a":"B","e":"触发器绑在表上，由 INSERT/UPDATE/DELETE 事件自动触发，可用 NEW/OLD 引用新旧元组","kp":"关系理论","oi":50,"lv":3,"star":0},
+    {"q":"只授予某用户对 Book 表 price 字段的修改权限，正确写法是（ ）。","o":["GRANT UPDATE ON Book TO 用户","GRANT UPDATE(price) ON Book TO 用户","GRANT ALTER(price) ON Book TO 用户","GRANT MODIFY(price) ON Book TO 用户"],"a":"B","e":"字段级权限把列名写在权限后面的括号里：UPDATE(price)；不写括号就是整表","kp":"安全性","oi":53,"lv":1,"star":1},
+    {"q":"只让部门主管看部分列、看不到工资，最合适的做法是（ ）。","o":["给主管授予基表的 SELECT 权限再用程序过滤","建只含公开列的视图，只授予该视图的 SELECT 权限","把工资列改名","给主管授予管理员权限"],"a":"B","e":"视图机制是字段级隔离的标准手段：数据还在基表，主管只能通过视图看公开列","kp":"安全性","oi":54,"lv":1,"star":1},
+    {"q":"自主存取控制（DAC）的核心语句是（ ）。","o":["CREATE USER 与 DROP USER","GRANT 与 REVOKE","CREATE ROLE 与 DROP ROLE","BACKUP 与 RESTORE"],"a":"B","e":"DAC 就是授权与回收：GRANT 权限 ON 对象 TO 用户、REVOKE 权限 ON 对象 FROM 用户","kp":"安全性","oi":51,"lv":1,"star":0},
+    {"q":"强制存取控制（MAC）的主要特点是（ ）。","o":["用户可自主决定给谁授权","按敏感度标记强制比对，用户不能自主决定访问范围","只用于统计数据库","不需要用户标识"],"a":"B","e":"MAC 给数据和用户都打标记，由系统强制比对，安全性高于 DAC 但灵活性差","kp":"安全性","oi":52,"lv":2,"star":0},
+    {"q":"创建角色的 SQL 语句是（ ）。","o":["CREATE USER r","CREATE ROLE r","CREATE VIEW r","GRANT r"],"a":"B","e":"角色用 CREATE ROLE；随后 GRANT 权限 ON 表 TO 角色、GRANT 角色 TO 用户两步","kp":"安全性","oi":55,"lv":3,"star":0},
+    {"q":"回收用户对某字段的修改权限用（ ）。","o":["DELETE 权限 ON 表 FROM 用户","REVOKE UPDATE(price) ON Book FROM 用户","DROP 权限 FROM 用户","CANCEL GRANT ON 用户"],"a":"B","e":"回收是 REVOKE，权限和对象写法跟 GRANT 一致，只是 TO 换成 FROM","kp":"安全性","oi":57,"lv":3,"star":0},
+    {"q":"一个事务读到了另一个事务尚未提交的数据，这种现象称为（ ）。","o":["丢失更新","脏读","不可重复读","幻读"],"a":"B","e":"读未提交数据就是脏读；同一事务两次读结果不同是不可重复读","kp":"事务","oi":59,"lv":1,"star":1},
+    {"q":"两段锁协议（2PL）要求（ ）。","o":["所有加锁操作在解锁操作之前","只加读锁","只在事务开始时加一次锁","加锁解锁交替进行"],"a":"A","e":"先扩展段（只加锁）再收缩段（只解锁），遵守 2PL 是可串行化的充分条件","kp":"事务","oi":62,"lv":1,"star":1},
+    {"q":"事务的原子性是指（ ）。","o":["事务中的操作要么全做要么全不做","事务提交后永久生效","并发事务互不干扰","事务执行前后满足完整性约束"],"a":"A","e":"原子性对应「全做或全不做」，靠 UNDO 实现；持久性靠日志重做","kp":"事务","oi":58,"lv":2,"star":0},
+    {"q":"隔离级别提高带来的主要代价是（ ）。","o":["数据正确性下降","并发度下降、等待增加、吞吐量降低","存储空间变大","SQL 语法变复杂"],"a":"B","e":"级别越高锁越严、持有越久，并发越差，死锁更易发生，所以要按业务分别设置","kp":"事务","oi":61,"lv":2,"star":0},
+    {"q":"X 锁（排他锁）的含义是（ ）。","o":["允许多个事务同时读","加锁后其他事务既不能读也不能写该数据","只能读不能写","只锁一行不锁表"],"a":"B","e":"X 锁排他；S 锁共享，加 S 锁后别人还能读但不能写","kp":"事务","oi":63,"lv":2,"star":0},
+    {"q":"两个事务同时读同一数据再各自更新，后提交者覆盖前者结果，这属于（ ）。","o":["脏读","不可重复读","丢失更新","幻读"],"a":"C","e":"丢失更新是写覆盖写；用更高级别或加锁可避免","kp":"事务","oi":64,"lv":2,"star":0},
+    {"q":"日志文件的使用原则是（ ）。","o":["先写数据库再写日志","先写日志再写数据库","日志可以不写","日志只记录查询"],"a":"B","e":"先写日志（WAL），保证故障时能凭日志重做或撤销，否则数据库和日志可能不一致","kp":"恢复","oi":66,"lv":1,"star":1},
+    {"q":"设置检查点的主要目的是（ ）。","o":["加快查询速度","缩短故障后的恢复时间","减少存储空间","保证并发正确"],"a":"B","e":"检查点之前的修改已刷盘，恢复时只需从检查点往后重做，不用从头扫日志","kp":"恢复","oi":69,"lv":1,"star":0},
+    {"q":"三类故障中最严重的是（ ）。","o":["事务故障","系统故障","介质故障","断电故障"],"a":"C","e":"介质故障是磁盘损坏，必须靠后备副本加重做日志才能恢复，代价最大","kp":"恢复","oi":65,"lv":2,"star":0},
+    {"q":"事务故障的恢复方式是（ ）。","o":["UNDO 撤销该事务已做的修改","REDO 重做全部事务","装入后备副本","重启数据库"],"a":"A","e":"事务故障只影响该事务，用日志反向 UNDO 即可；系统故障才需要 UNDO + REDO","kp":"恢复","oi":68,"lv":2,"star":0},
+    {"q":"采用动态转储时，必须同时（ ）。","o":["停止业务","记录日志文件","删除旧副本","重建索引"],"a":"B","e":"动态转储期间数据可能被修改，不中断业务但必须有日志配合才能恢复到一致状态","kp":"恢复","oi":67,"lv":3,"star":0},
+    {"q":"关于日志与后备副本的存放，正确的做法是（ ）。","o":["放在同一块磁盘不同目录","必须分开存放在不同磁盘或异地","只保留副本不保留日志","都放内存"],"a":"B","e":"同一磁盘损坏会一起丢，日志和副本必须物理分开，这是备份方案的基本要求","kp":"恢复","oi":70,"lv":3,"star":0},
+    {"q":"m:n 联系转换为关系模式时应该（ ）。","o":["合并到任一端实体","独立成一张表，主键为两端主键的组合","合并到 m 端","不转换"],"a":"B","e":"m:n 无法用外码表达，必须独立建表，主键是两端主键的组合，联系属性放这张表","kp":"ER","oi":72,"lv":1,"star":1},
+    {"q":"E-R 图中表示实体的图形是（ ）。","o":["矩形","椭圆","菱形","三角形"],"a":"A","e":"矩形实体、椭圆属性、菱形联系；主键属性名下加下划线","kp":"ER","oi":71,"lv":2,"star":0},
+    {"q":"弱实体的标志性特征是（ ）。","o":["没有属性","不能独立存在，只有部分键，靠识别联系依附强实体","主键是全局唯一的","不能参与联系"],"a":"B","e":"弱实体如寄存记录依附包裹，记录序号只在同一包裹内唯一，属部分键","kp":"ER","oi":74,"lv":2,"star":0},
+    {"q":"连接弱实体与其所依赖强实体的联系称为（ ）。","o":["识别联系","聚合联系","继承联系","笛卡尔联系"],"a":"A","e":"识别联系负责把弱实体挂到强实体上，弱实体的主键由强实体主键 + 部分键组成","kp":"ER","oi":75,"lv":2,"star":0},
+    {"q":"1:n 联系转换为关系模式时通常（ ）。","o":["独立成表","合并到 n 端实体（在 n 端加外码）","合并到 1 端","删除该联系"],"a":"B","e":"1:n 在 n 端加一个指向 1 端的外码即可，不必单独建表","kp":"ER","oi":73,"lv":3,"star":0},
+    {"q":"第一范式（1NF）的要求是（ ）。","o":["每个分量必须是不可再分的数据项","不能有部分函数依赖","不能有传递函数依赖","每个决定因素都是候选键"],"a":"A","e":"1NF 是最低要求：一格只能放一个值，不能放表；2NF 才管部分依赖","kp":"范式","oi":77,"lv":1,"star":1},
+    {"q":"第二范式（2NF）要消除的是（ ）。","o":["部分函数依赖","传递函数依赖","多值依赖","所有冗余"],"a":"A","e":"2NF 在 1NF 基础上消除非主属性对候选键的部分依赖；传递依赖是 3NF 管的","kp":"范式","oi":78,"lv":1,"star":1},
+    {"q":"第三范式（3NF）要消除的是（ ）。","o":["部分函数依赖","传递函数依赖","主键","外码"],"a":"B","e":"3NF 在 2NF 基础上消除非主属性对候选键的传递依赖","kp":"范式","oi":79,"lv":1,"star":1},
+    {"q":"求关系模式候选键的标准方法是（ ）。","o":["枚举所有属性组合","用函数依赖做属性闭包，闭包等于全属性集则为超键","看哪个属性写得最靠前","看哪个属性唯一"],"a":"B","e":"闭包算法：从属性集出发反复加右部属性，X+ = U 则是候选键，再去掉多余属性","kp":"范式","oi":81,"lv":1,"star":1},
+    {"q":"BCNF 的要求是（ ）。","o":["每个决定因素都包含候选键","每个决定因素都是候选键","不能有外码","必须有单属性主键"],"a":"B","e":"BCNF 比 3NF 更严：所有函数依赖的左部都必须是候选键","kp":"范式","oi":80,"lv":2,"star":0},
+    {"q":"关系模式出现插入异常、删除异常、更新异常的根本原因是（ ）。","o":["没有主键","存在不合适的数据依赖导致冗余","没有建索引","数据量太大"],"a":"B","e":"非规范化的函数依赖造成冗余，冗余就带来三类异常，规范化就是为消除它们","kp":"范式","oi":82,"lv":2,"star":0},
+    {"q":"关系模式分解的两个基本目标是（ ）。","o":["表越少越好、字段越少越好","无损连接、保持函数依赖","提高查询速度、减少存储","满足 1NF、满足 2NF"],"a":"B","e":"分解不能丢信息（无损连接），也不能丢掉原来的约束（保持函数依赖）","kp":"范式","oi":83,"lv":3,"star":0},
+    {"q":"数据库设计过程的第一阶段是（ ）。","o":["需求分析","概念结构设计","逻辑结构设计","物理结构设计"],"a":"A","e":"六阶段：需求分析 → 概念结构 → 逻辑结构 → 物理结构 → 实施 → 运行维护","kp":"设计","oi":85,"lv":1,"star":0},
+    {"q":"数据库重组与重构的区别是（ ）。","o":["重组改逻辑结构，重构改物理存储","重组不改逻辑结构只调整物理存储，重构要改逻辑结构","两者完全相同","重组在实施阶段做，重构在设计阶段做"],"a":"B","e":"重组织（重组）是物理层面重新组织存储；重构造（重构）要改模式，如增删表或属性","kp":"设计","oi":88,"lv":2,"star":0},
+    {"q":"概念结构设计阶段的主要工具是（ ）。","o":["E-R 图","数据字典","SQL 语句","索引"],"a":"A","e":"概念设计用 E-R 图建模，与具体 DBMS 无关；数据字典是需求分析的产物","kp":"设计","oi":86,"lv":3,"star":0},
+    {"q":"下列属于物理结构设计内容的是（ ）。","o":["确定存储结构、建索引、选择存取路径","画 E-R 图","做需求调研","写触发器"],"a":"A","e":"物理设计决定数据怎么存、走哪条存取路径，索引就是典型内容","kp":"设计","oi":89,"lv":3,"star":0}
+  ],
+  judge: [
+    {"q":"数据库追求冗余度越低越好，因此实际系统中不允许保留任何冗余。（ ）","a":false,"e":"数据库追求的是冗余度低，不是零冗余。少量受控冗余（如为提高查询效率重复存放）是允许的，由系统统一管理即可","kp":"概述","oi":0,"lv":1,"star":1},
+    {"q":"一个关系中的元组（行）允许重复。（ ）","a":false,"e":"理论上关系是集合，集合元素不能重复。实现层若不建主键或唯一约束，MySQL 物理上可插入重复行，但考试按理论答不允许","kp":"概述","oi":6,"lv":1,"star":1},
+    {"q":"模式/内模式映像保证了数据的逻辑独立性。（ ）","a":false,"e":"模式/内模式映像保证的是物理独立性；逻辑独立性由外模式/模式映像保证。这是最容易写反的一对","kp":"概述","oi":3,"lv":1,"star":0},
+    {"q":"数据库系统就是数据库加上数据库管理系统。（ ）","a":false,"e":"数据库系统还包括应用程序、DBA、用户和硬件，六部分缺一不可，所以说它是人机系统","kp":"概述","oi":4,"lv":1,"star":0},
+    {"q":"属性的取值范围称为域。（ ）","a":true,"e":"域就是一个属性允许取值的集合，如性别的域是｛男,女｝","kp":"概述","oi":7,"lv":1,"star":0},
+    {"q":"现实世界到机器世界要经过概念模型和逻辑模型两次转换，最后才是物理模型。（ ）","o":[],"a":true,"e":"转换链条：现实世界 → 概念模型（E-R）→ 逻辑模型（关系等）→ 物理模型（存储结构）","kp":"概述","oi":1,"lv":2,"star":0},
+    {"q":"一个数据库只能有一个外模式。（ ）","a":false,"e":"外模式可以有多个（不同用户不同视图），模式和内模式才各只有一个","kp":"概述","oi":2,"lv":2,"star":0},
+    {"q":"在 WHERE 子句中可以用 = NULL 判断某列是否为空。（ ）","a":false,"e":"NULL 表示未知，= NULL 结果恒不成立，查不到任何行，必须用 IS NULL","kp":"SQL","oi":9,"lv":1,"star":0},
+    {"q":"视图只存储定义，不存储实际数据。（ ）","a":true,"e":"视图是虚表，查询时才展开成对基表的查询；改基表视图立刻跟着变","kp":"SQL","oi":10,"lv":1,"star":0},
+    {"q":"UNION 会自动去掉重复行，UNION ALL 不会去重。（ ）","a":true,"e":"UNION 有去重开销，UNION ALL 直接拼接更高效","kp":"SQL","oi":12,"lv":1,"star":0},
+    {"q":"任何视图都可以执行 INSERT 和 UPDATE。（ ）","a":false,"e":"只有行列子集视图可更新；含聚合、DISTINCT、GROUP BY、UNION 的视图只读","kp":"SQL","oi":15,"lv":2,"star":0},
+    {"q":"TRUNCATE TABLE 删除的数据可以通过 ROLLBACK 恢复。（ ）","a":false,"e":"TRUNCATE 属 DDL，会隐式提交，数据无法回滚；能回滚的是事务中的 DELETE","kp":"SQL","oi":8,"lv":3,"star":0},
+    {"q":"索引建得越多，数据库整体性能越好。（ ）","a":false,"e":"索引加快查询但占空间、拖慢增删改，应最左前缀按需建立","kp":"SQL","oi":14,"lv":3,"star":0},
+    {"q":"存储函数必须用 RETURN 返回一个值。。（ ）","a":true,"e":"函数有 RETURNS 类型且必须 RETURN，所以能直接写在 SELECT 表达式里","kp":"编程","oi":16,"lv":1,"star":0},
+    {"q":"存储过程可以像函数一样直接写在 SELECT 语句里调用。（ ）","a":false,"e":"过程要用 CALL 调用，不能当表达式用；能在 SELECT 里用的是函数","kp":"编程","oi":17,"lv":2,"star":0},
+    {"q":"使用游标必须先 OPEN，再用 FETCH 逐行读取。（ ）","a":true,"e":"四步顺序：DECLARE → OPEN → FETCH → CLOSE，顺序颠倒会报错","kp":"编程","oi":18,"lv":3,"star":0},
+    {"q":"主键只要取值唯一就可以为空。（ ）","a":false,"e":"实体完整性要求主键非空且唯一，两者缺一不可","kp":"关系理论","oi":21,"lv":1,"star":1},
+    {"q":"关系代数中先做投影再做的选择，与先选择再投影的结果一定相同。（ ）","a":false,"e":"先 π 可能把 σ 需要的列丢掉，条件就无法判断，所以标准顺序是先 σ 再 ⋈ 最后 π","kp":"关系理论","oi":22,"lv":1,"star":0},
+    {"q":"把角色授予用户后，用户就拥有该角色的全部权限。（ ）","a":true,"e":"角色是权限的集合，授角色等于批量授权，回收也从角色上收回","kp":"安全性","oi":26,"lv":1,"star":0},
+    {"q":"事务隔离级别越高，系统并发性能越好。（ ）","a":false,"e":"级别越高锁越严、持有越久，并发度下降、等待增加、死锁更易发生","kp":"事务","oi":27,"lv":1,"star":1},
+    {"q":"事务的持久性主要靠回滚机制实现。（ ）","a":false,"e":"持久性靠日志重做（REDO）保证提交结果不丢；回滚实现的是原子性","kp":"事务","oi":30,"lv":1,"star":1},
+    {"q":"可重复读隔离级别可以避免脏读。（ ）","a":true,"e":"脏读在「读已提交」及以上级别就被消除了，可重复读更高一级","kp":"事务","oi":28,"lv":1,"star":0},
+    {"q":"恢复时必须遵守先写日志、再写数据库的原则。（ ）","a":true,"e":"先写日志才能保证故障时凭日志把数据库恢复到一致状态","kp":"恢复","oi":31,"lv":1,"star":1},
+    {"q":"发生介质故障时，只要用日志 UNDO 就能恢复。（ ）","a":false,"e":"介质故障磁盘已损坏，必须装入后备副本再用日志重做（REDO）","kp":"恢复","oi":34,"lv":1,"star":1},
+    {"q":"弱实体拥有全局唯一的完整主键。（ ）","a":false,"e":"弱实体只有部分键，标识只在所属强实体范围内唯一，主键由强实体主键加部分键组成","kp":"ER","oi":35,"lv":1,"star":1},
+    {"q":"E-R 图中的联系不能带属性。（ ）","a":false,"e":"联系可以有属性，如学生与课程的 m:n 联系带「成绩」，转换时放进独立表","kp":"ER","oi":37,"lv":1,"star":0},
+    {"q":"一个关系可以有多个候选键，但主键只能有一个。（ ）","a":true,"e":"候选键是有资格的全集，主键是人为选定的那一个","kp":"范式","oi":39,"lv":1,"star":0},
+    {"q":"关系模式分解时，表拆得越多越好。（ ）","a":false,"e":"分解目标是无损连接且保持函数依赖，过度分解会增加连接开销和复杂度","kp":"范式","oi":41,"lv":1,"star":0},
+    {"q":"数据库投入运行，标志着数据库设计工作已经全部结束。（ ）","a":false,"e":"投入运行只是开发任务基本完成、维护工作开始，运行维护是设计工作的继续","kp":"设计","oi":42,"lv":1,"star":0},
+    {"q":"需求分析阶段的成果之一是数据字典。（ ）","a":true,"e":"数据字典记录数据项、数据结构、数据流、存储和处理，是后续设计的基础","kp":"设计","oi":43,"lv":1,"star":0}
+  ],
+  short: [
+    {"q":"说明数据库的三级模式与二级映像，并指出两级映像各保证哪种独立性。","a":"三级模式：\n① 外模式（子模式/用户模式）：用户能看到的那部分数据的逻辑结构，可以有多个。\n② 模式（逻辑模式/概念模式）：全体数据的逻辑结构，全库只有一个。\n③ 内模式（存储模式/物理模式）：数据的物理存储结构和存取方法，只有一个。\n二级映像：\n① 外模式/模式映像：模式改变时调整它使外模式不变，应用程序不必修改，保证逻辑独立性。\n② 模式/内模式映像：内模式改变时调整它使模式不变，应用程序更不必修改，保证物理独立性。\n口诀：外-模管逻辑，模-内管物理；被保护的是映像名字左边那一端。","kp":"概述","oi":3,"lv":1,"star":1},
+    {"q":"简述数据库系统的四大特点。","a":"① 数据结构化：数据面向整个组织，记录之间有联系，这是与文件系统的根本区别。\n② 共享性高、冗余度低、易扩充：数据可为多个用户和应用共享，减少重复存储，新应用易接入。\n③ 数据独立性高：包括物理独立性和逻辑独立性，程序不随存储结构或逻辑结构变化而修改。\n④ 由 DBMS 统一管理和控制：提供安全性保护、完整性检查、并发控制、数据库恢复四项控制。","kp":"概述","oi":0,"lv":1,"star":0},
+    {"q":"SQL 分为哪几类？各包含哪些语句？UPDATE 属于哪一类？","a":"① DDL 数据定义：CREATE、ALTER、DROP、TRUNCATE，动结构。\n② DML 数据操纵：INSERT、UPDATE、DELETE，动数据。\n③ DQL 数据查询：SELECT。\n④ DCL 数据控制：GRANT、REVOKE、COMMIT、ROLLBACK。\n判据是改结构还是改数据：UPDATE 修改的是表中的数据行，属于 DML，不属于数据定义。","kp":"SQL","oi":4,"lv":1,"star":0},
+    {"q":"视图有什么作用？视图与基表是什么关系？什么样的视图可以更新？","a":"作用：① 简化查询，把复杂的多表连接封装成一个视图；② 提供逻辑独立性，基表结构变化可通过调整视图屏蔽；③ 实现字段级权限控制，只授视图权限不授基表权限。\n关系：视图是虚表，只存定义不存数据，数据仍在基表；查询时展开成对基表的查询，改基表视图立即跟着变。\n可更新条件：只有行列子集视图（单表、不含聚合/DISTINCT/GROUP BY/UNION）可以 INSERT/UPDATE/DELETE，其余只读。","kp":"SQL","oi":7,"lv":1,"star":0},
+    {"q":"存储函数与存储过程有什么区别？","a":"① 返回值：函数必须用 RETURNS 声明类型并 RETURN 一个值；过程可以不返回值。\n② 调用方式：函数可以直接写在 SELECT 表达式中使用；过程必须用 CALL 调用。\n③ 参数：过程参数可以是 IN、OUT、INOUT；函数以输入参数为主。\n④ 用途：函数适合做计算（如算罚款、算总价）；过程适合做一组业务操作（批量处理、带游标的流程）。","kp":"编程","oi":8,"lv":1,"star":0},
+    {"q":"游标的作用是什么？使用游标有哪几个步骤？","a":"作用：把查询结果集逐行取出来处理。SQL 的查询是一次返回整个集合，而有些处理（如逐行判断再更新）需要一次处理一行，游标就是干这个的。\n步骤：① DECLARE 游标 CURSOR FOR 查询语句；② OPEN 打开游标；③ FETCH 取出一行；④ CLOSE 关闭游标。\n循环时用 DECLARE CONTINUE HANDLER FOR NOT FOUND 判断是否取到末尾。","kp":"编程","oi":9,"lv":2,"star":0},
+    {"q":"写出关系代数的五种基本运算，并说明关系的三类完整性约束。","a":"五种基本运算：并 ∪、差 −、笛卡尔积 ×、选择 σ、投影 π。交 ∩、连接 ⋈、除法都是导出运算。\n三类完整性：① 实体完整性：主键非空且唯一；② 参照完整性：外码取值必须存在于被参照关系的主码中或为空；③ 用户定义完整性：具体业务规则，如成绩必须在 0~100 之间。","kp":"关系理论","oi":10,"lv":2,"star":0},
+    {"q":"比较自主存取控制（DAC）与强制存取控制（MAC）。","a":"DAC：用户对自己拥有的对象可以自主授权，靠 GRANT/REVOKE 实现，灵活但安全性依赖用户自觉；MySQL 的用户权限体系就是 DAC。\nMAC：系统给数据和用户都打敏感度标记（如绝密/机密/秘密/公开），访问时强制按标记比对，用户不能自主决定，安全性更高但不灵活。\n实际系统常两者结合：先用 DAC 做日常授权，对核心敏感数据再加 MAC 级标记控制。","kp":"安全性","oi":12,"lv":1,"star":0},
+    {"q":"说明事务的 ACID 特性，以及各自靠什么机制保证。","a":"① 原子性 A：事务中的操作要么全做要么全不做，靠 UNDO 回滚保证。\n② 一致性 C：事务执行前后数据必须满足完整性约束，由完整性检查和事务逻辑共同保证。\n③ 隔离性 I：并发事务互不干扰，靠封锁协议和隔离级别保证。\n④ 持久性 D：事务提交后修改永久生效，靠日志重做（REDO）保证。","kp":"事务","oi":14,"lv":1,"star":1},
+    {"q":"事务隔离级别分几级？各级能避免哪些并发问题？","a":"四级由低到高：\n① 读未提交：任何问题都可能发生，会脏读。\n② 读已提交：避免脏读，仍可能不可重复读。\n③ 可重复读：避免脏读和不可重复读，仍可能幻读（MySQL 默认级别）。\n④ 可串行化：全部避免，但并发最差。\n规律：级别越高越安全、并发越差。","kp":"事务","oi":15,"lv":1,"star":1},
+    {"q":"抢购或选课场景中，有人说隔离级别设得越高系统越完美。你怎么看？","a":"不完全同意，要从正确性和并发性能两方面看：\n① 正确性：级别越高越能消除脏读、不可重复读、幻读，数据越可靠。\n② 性能：级别提高意味着锁范围扩大、持有时间延长，并发度下降、等待增加、吞吐量降低，死锁更易发生。\n③ 做法：涉及「查余量 + 扣减」的写操作必须用较高隔离级别并配合封锁，否则会超卖或丢失更新；浏览列表、查历史订单等只读操作可用较低级别换取并发。应按业务分别设置，而不是一律拉满。","kp":"事务","oi":16,"lv":2,"star":0},
+    {"q":"数据库系统有哪三类故障？各自的恢复策略是什么？","a":"① 事务故障：某个事务执行失败。用日志 UNDO 撤销该事务已做的修改。\n② 系统故障：断电、死机等，内存数据丢失但磁盘完好。恢复时 UNDO 未提交事务、REDO 已提交事务。\n③ 介质故障：磁盘损坏，最严重。装入最近的后备副本，再用日志重做（REDO）自副本以来的所有已提交事务。","kp":"恢复","oi":17,"lv":1,"star":1},
+    {"q":"制定数据库备份方案要考虑哪些方面？","a":"① 备份周期与保留份数：按数据重要性和更新频率定，并定期做恢复演练。\n② 转储方式：静态转储可得一致副本但降低可用性；动态转储不中断业务但必须同时记日志；海量转储与增量转储按时间和存储成本搭配。\n③ 日志：必须启用并遵守先写日志原则；日志与副本分开存放。\n④ 存放位置：放在不同磁盘乃至异地，防火灾水灾和硬件损坏。\n⑤ 恢复分工：明确三类故障分别由谁处理。\n⑥ 检查点：定期设置，缩短恢复时间。\n以上六点写四点即可得分。","kp":"恢复","oi":18,"lv":1,"star":0},
+    {"q":"什么是强实体和弱实体？判断弱实体的依据是什么？","a":"强实体：能独立存在、有全局唯一标识（完整主键）的实体，如包裹、房屋、化石标本。\n弱实体：不能脱离某个强实体独立存在，只有部分键（标识只在所属强实体范围内唯一）的实体，如寄存记录、报修记录、修复记录。\n判断依据两条：① 能否脱离父实体独立存在；② 标识是否只在父实体范围内唯一。两条都成立就是弱实体，它与强实体之间的「属于/产生/实施」联系叫识别联系。","kp":"ER","oi":20,"lv":1,"star":1},
+    {"q":"1NF、2NF、3NF、BCNF 各消除什么？","a":"① 1NF：每个分量必须是不可再分的数据项，不能在一格里再放表或集合。\n② 2NF：在 1NF 基础上消除非主属性对候选键的部分函数依赖（候选键是组合键时才可能出现）。\n③ 3NF：在 2NF 基础上消除非主属性对候选键的传递函数依赖。\n④ BCNF：所有函数依赖的左部都必须是候选键，比 3NF 更严格。\n关系：BCNF ⊂ 3NF ⊂ 2NF ⊂ 1NF。","kp":"范式","oi":21,"lv":1,"star":0},
+    {"q":"既然有存储异常，为什么还会有反规范化设计？","a":"① 规范化的目的是消除冗余、消除插入/删除/更新异常，让结构清晰、约束完整。\n② 但规范化会把表拆多，查询时需要更多连接，牺牲读性能、增加开发复杂度。\n③ 所以对读多写少、性能要求高的场景，会有控制地保留少量冗余（反规范化），例如把常用统计值冗余存一份，用触发器或程序维护一致性。\n结论：以规范化为默认，反规范化是明确知道代价后的局部妥协，必须能说清冗余怎么保持一致。","kp":"范式","oi":22,"lv":2,"star":0},
+    {"q":"数据库重组与重构有什么区别？运行维护阶段为什么不能只调参数？","a":"① 重组织（重组）：不改逻辑结构，只重新组织物理存储，如大量增删改后整理碎片、重建索引，提高存取效率。\n② 重构造（重构）：要改逻辑结构，如增删表、增删属性、修改约束，通常由需求变化引起。\n③ 运行维护不只是调参数：业务在变、数据在涨，只调参数解决不了结构层面的问题，必须按需重组甚至重构；所以说投入运行不等于设计结束，维护是设计的继续。","kp":"设计","oi":24,"lv":1,"star":0}
+  ],
+  sql: [
+    {"q":"建学生表 Student：Sno 定长 9 位作主键，Sname 变长 20 位非空，Sage 整型，Sdept 默认为「计算机系」。","a":"CREATE TABLE Student (\n  Sno   CHAR(9) PRIMARY KEY,\n  Sname VARCHAR(20) NOT NULL,\n  Sage  INT,\n  Sdept VARCHAR(20) DEFAULT '计算机系'\n);\n要点：主键可写在列后，也可最后写 PRIMARY KEY (Sno)；定长用 CHAR，变长用 VARCHAR。","kp":"SQL","oi":0,"lv":1,"star":1},
+    {"q":"在 Book 表的 BName 列上建普通索引，在 Student 的 Sno 上建唯一索引。","a":"CREATE INDEX idx_bname ON Book(BName);\nCREATE UNIQUE INDEX idx_sno ON Student(Sno);\n要点：唯一索引既能加速又能保证取值唯一；主键本身已隐含唯一索引，不必重复建。","kp":"SQL","oi":4,"lv":1,"star":1},
+    {"q":"建视图 V_Book，只显示价格在 50 到 200 之间的图书的 BID、BName、Price。","a":"CREATE VIEW V_Book AS\nSELECT BID, BName, Price FROM Book\nWHERE Price BETWEEN 50 AND 200;\n要点：视图就是「AS + 一条 SELECT」，能写在 SELECT 后的任何查询都能做成视图。","kp":"SQL","oi":5,"lv":1,"star":1},
+    {"q":"统计每门课程的选课人数和平均分，只显示选课人数不少于 3 人的课程。","a":"SELECT Cno,\n       COUNT(*) AS 人数,\n       AVG(Grade) AS 平均分\nFROM SC\nGROUP BY Cno\nHAVING COUNT(*) >= 3;\n要点：分组用 GROUP BY，筛组用 HAVING；这里不能用 WHERE，因为 WHERE 阶段还没有 COUNT 结果。","kp":"SQL","oi":7,"lv":1,"star":1},
+    {"q":"查每个学生的姓名、所选课程名和成绩（涉及 Student、Course、SC 三张表）。","a":"SELECT S.Sname, C.Cname, SC.Grade\nFROM Student S\nJOIN SC ON S.Sno = SC.Sno\nJOIN Course C ON C.Cno = SC.Cno;\n要点：多表连接以中间表 SC 为桥梁，逐条写 ON；表别名写一次省很多字。","kp":"SQL","oi":8,"lv":1,"star":1},
+    {"q":"建选课表 SC：Sno、Cno 组合主键，Grade 限定 0~100，并对 Sno、Cno 各建外码。","a":"CREATE TABLE SC (\n  Sno   CHAR(9),\n  Cno   CHAR(4),\n  Grade DECIMAL(5,1) CHECK (Grade BETWEEN 0 AND 100),\n  PRIMARY KEY (Sno, Cno),\n  FOREIGN KEY (Sno) REFERENCES Student(Sno),\n  FOREIGN KEY (Cno) REFERENCES Course(Cno)\n);\n要点：组合主键必须写在表级；外码用 FOREIGN KEY (列) REFERENCES 父表(父列)，父列必须是父表主键。","kp":"SQL","oi":1,"lv":1,"star":0},
+    {"q":"借阅表 Borrow 已有 BID 列，补一个指向 Book(BID) 的外码约束，命名为 FK_BID。","a":"ALTER TABLE Borrow\n  ADD CONSTRAINT FK_BID FOREIGN KEY (BID) REFERENCES Book(BID);\n改结构用 ALTER TABLE，加约束用 ADD CONSTRAINT 约束名，写约束名是为了以后能 DROP CONSTRAINT 精确删除。","kp":"SQL","oi":3,"lv":1,"star":0},
+    {"q":"查年龄大于全体学生平均年龄的学生姓名。","a":"SELECT Sname FROM Student\nWHERE Sage > (SELECT AVG(Sage) FROM Student);\n要点：子查询返回单值（标量子查询），可以直接用 > 比较；若写成 > AVG(SELECT...) 就是语法错误。","kp":"SQL","oi":10,"lv":1,"star":0},
+    {"q":"向 Student 插入一行：Sno '2025001'、Sname '王俊宇'、Sage 19、Sdept '软件工程'。","a":"INSERT INTO Student (Sno, Sname, Sage, Sdept)\nVALUES ('2025001', '王俊宇', 19, '软件工程');\n要点：列名与值的个数、顺序必须一一对应；字符串和日期要加单引号，数字不加。","kp":"SQL","oi":13,"lv":1,"star":0},
+    {"q":"把计算机系中成绩低于 60 分的选课记录各加 5 分。","a":"UPDATE SC\nSET Grade = Grade + 5\nWHERE Grade < 60\n  AND Sno IN (SELECT Sno FROM Student WHERE Sdept = '计算机系');\n要点：SET 后面写「列 = 新值」，条件在 WHERE；子查询用来定位符合条件的学生。","kp":"SQL","oi":14,"lv":1,"star":0},
+    {"q":"查没有任何学生选修的课程名称。","a":"SELECT C.Cname\nFROM Course C\nLEFT JOIN SC ON C.Cno = SC.Cno\nWHERE SC.Sno IS NULL;\n等价写法：SELECT Cname FROM Course WHERE NOT EXISTS (SELECT 1 FROM SC WHERE SC.Cno = Course.Cno);\n要点：左连接后右表为 NULL 的行，就是右表中没匹配上的左表行。","kp":"SQL","oi":9,"lv":2,"star":0},
+    {"q":"删除没有任何选课记录的学生。","a":"DELETE FROM Student\nWHERE Sno NOT IN (SELECT Sno FROM SC);\n更稳的写法：DELETE FROM Student S WHERE NOT EXISTS (SELECT 1 FROM SC WHERE SC.Sno = S.Sno);\n要点：DELETE 只写表名不写列名；有外码约束时，先删子表记录再删父表记录才不报错。","kp":"SQL","oi":15,"lv":2,"star":0},
+    {"q":"创建存储函数 fn_fine：传入逾期天数，返回罚款金额＝天数×0.5，最多不超过 20 元，天数≤0 时返回 0。","a":"DELIMITER $$\nCREATE FUNCTION fn_fine(days INT)\nRETURNS DECIMAL(6,2)\nDETERMINISTIC\nBEGIN\n  DECLARE f DECIMAL(6,2);\n  IF days <= 0 THEN\n     SET f = 0;\n  ELSE\n     SET f = days * 0.5;\n  END IF;\n  IF f > 20 THEN SET f = 20; END IF;\n  RETURN f;\nEND $$\nDELIMITER ;\n要点：先改结束符再写函数体，函数体内部语句要用分号结尾，最后 RETURN 结果。","kp":"编程","oi":18,"lv":1,"star":0},
+    {"q":"建触发器 trg_sage：向 Student 插入数据时，若 Sage 为负数则报错并提示「年龄不能为负」。","a":"DELIMITER $$\nCREATE TRIGGER trg_sage\nBEFORE INSERT ON Student\nFOR EACH ROW\nBEGIN\n  IF NEW.Sage < 0 THEN\n     SIGNAL SQLSTATE '45000'\n     SET MESSAGE_TEXT = '年龄不能为负';\n  END IF;\nEND $$\nDELIMITER ;\n要点：BEFORE 触发器可校验、可改 NEW 的值；AFTER 只能记录不能改；NEW 表示新插入的元组，UPDATE 时还有 OLD。","kp":"编程","oi":19,"lv":3,"star":0},
+    {"q":"回收上面授予 Price 列的 UPDATE 权限。","a":"REVOKE UPDATE(Price)\nON Book\nFROM 'library_abc'@'localhost';\n要点：回收语句与授权完全对称，只是 TO 换 FROM；权限、对象、用户三处要与当初 GRANT 一致。","kp":"安全性","oi":17,"lv":1,"star":0},
+    {"q":"建员工视图 V_Emp 只含 Eno、Ename、Post 三列，然后只把该视图的查询权限授给主管账号 zhuguan@localhost。","a":"CREATE VIEW V_Emp AS\nSELECT Eno, Ename, Post FROM Employee;\n\nGRANT SELECT ON V_Emp TO 'zhuguan'@'localhost';\n要点：不授基表权限、只授视图权限，主管就看不到 Salary、Address 等隐私列，这就是视图实现字段级权限。","kp":"安全性","oi":6,"lv":3,"star":0}
+  ],
+  app: [
+    {"q":"关系模式 Student(Sno,Sname,Sdept)、SC(Sno,Cno,Grade)。用关系代数求「计算机系学生的姓名、课程号、成绩」。","a":"π Sname,Cno,Grade ( σ Sdept='计算机系'(Student) ⋈ SC )\n步骤：① 先 σ 把 Student 缩到计算机系的行；② 与 SC 做自然连接（公共属性 Sno）；③ 最后 π 只保留姓名、课程号、成绩三列。\n顺序原则：σ → ⋈ → π，先筛行、再连接、最后选列。","kp":"关系理论","oi":0,"lv":1,"star":0},
+    {"q":"图书馆系统：读者能查图书、能查自己的借阅记录；馆员能增、删、改图书和读者信息。请写出权限设计方案。","a":"① 建视图隔离隐私：V_MyBorrow 只含当前读者的借阅记录（BID、BName、BorrowDate、DueDate）。\n② 建角色分层授权：CREATE ROLE reader; CREATE ROLE librarian;\n③ 读者：GRANT SELECT ON Book TO reader; GRANT SELECT ON V_MyBorrow TO reader;\n④ 馆员：GRANT SELECT,INSERT,UPDATE,DELETE ON Book TO librarian; GRANT SELECT,INSERT,UPDATE,DELETE ON Reader TO librarian;\n⑤ 授角色：GRANT reader TO 'stu_xx'@'localhost'; 收回用 REVOKE reader FROM ...\n要点：读者拿不到基表的写权限，看不到别人借阅记录，这就是视图 + 角色的组合。","kp":"安全性","oi":7,"lv":1,"star":1},
+    {"q":"选课系统开放抢课，余量字段 Left 会被大量并发扣减。请说明如何防止超卖和重复选课。","a":"① 事务包裹：把「查余量—判断—扣减—写选课记录」放进同一个事务，不要在事务外先查再扣。\n② 行级排他锁：SELECT Left FROM Course WHERE Cno=? FOR UPDATE，读到即锁行，别的事务必须等，避免丢失更新。\n③ 隔离级别配合：可重复读或读已提交 + 显式加锁；不要指望只调级别就解决超卖。\n④ 唯一约束兜底：SC(Sno,Cno) 设主键或唯一索引，重复提交直接被数据库拒绝。\n⑤ 事务要短：扣减后立刻提交，避免长事务把行锁住导致排队和死锁。","kp":"事务","oi":8,"lv":1,"star":1},
+    {"q":"系统故障后日志显示：T1 已提交、T2 尚未提交。恢复时各做什么操作？为什么顺序不能反？","a":"① T1 做 REDO：按日志正向重做它的所有更新，保证已提交的修改不丢（持久性）。\n② T2 做 UNDO：按日志反向撤销它的所有更新，保证未完成事务不留下半成品（原子性）。\n③ 顺序：必须先 UNDO 后 REDO。若先重做再撤销，被撤销事务的中间结果可能污染其他已提交数据；且撤销要恢复到一致状态后才能重做。\n④ 若配有检查点，只需从检查点往后扫描日志，不必从头。","kp":"恢复","oi":9,"lv":2,"star":0},
+    {"q":"某校学生选课：学生有学号、姓名、性别；课程有课程号、课程名、学分；一个学生可选多门课，一门课可被多人选，选修要记录成绩。请设计关系模式。","a":"① 学生表 Student(Sno,Sname,Ssex)，主键 Sno。\n② 课程表 Course(Cno,Cname,Credit)，主键 Cno。\n③ 选课表 SC(Sno,Cno,Grade)，主键 (Sno,Cno)，外码 Sno→Student(Sno)、Cno→Course(Cno)。\n关键点：m:n 联系必须独立成表，成绩作为联系属性放在 SC 里；主键取两端主键的组合，才能保证「一个学生对一门课只有一条成绩记录」。","kp":"ER","oi":4,"lv":1,"star":1},
+    {"q":"教师与课程之间，一个教师可以讲授多门课，一门课只由一个教师讲授。请说明怎么转换，若改成多对多又怎么变。","a":"① 1:n 情况：在 n 端（课程）加外码。Course(Cno,Cname,Credit,Tno)，Tno 是指向 Teacher(Tno) 的外码。不必单独建表。\n② 若改为 m:n：必须独立建表 TeacherCourse(Tno,Cno)，主键 (Tno,Cno)，两个外码指向教师和课程。\n③ 判断口诀：看哪一端是「多」，外码就加在「多」的那一端；两头都是多就独立建表。","kp":"ER","oi":5,"lv":3,"star":0},
+    {"q":"包裹（包裹号为主键）与其寄存记录（记录序号）。寄存记录不能脱离包裹存在，记录序号只在同一包裹内唯一。请转换。","a":"① 这是典型的弱实体场景：寄存记录是弱实体，记录序号是部分键，「寄存」是识别联系。\n② 转换：Package(PkgNo, ...)，主键 PkgNo；Deposit(PkgNo, RecNo, ...)，主键 (PkgNo, RecNo)，外码 PkgNo→Package(PkgNo)。\n③ 关键点：弱实体的主键必须由「强实体主键 + 部分键」组合而成，单独用 RecNo 做主键会冲突。","kp":"ER","oi":6,"lv":3,"star":0},
+    {"q":"关系模式 R(A,B,C,D)，函数依赖 A→B、B→C、C→D。求候选键，并判断最高属于第几范式。","a":"① 候选键：A。因为 A+ = A→B→C→D = ABCD，等于全属性集，且 A 不可再省，所以 A 是唯一候选键。\n② 范式判定：候选键是单属性，不可能有部分依赖，故至少 2NF；但存在 A→B、B→C，B 不是超键，构成传递依赖 A→C（还有 A→D），所以不满足 3NF。\n③ 结论：最高为 2NF。\n④ 3NF 分解：R1(A,B)、R2(B,C)、R3(C,D)。","kp":"范式","oi":2,"lv":1,"star":1},
+    {"q":"判断：R(A,B,C) 分解为 R1(A,B)、R2(A,C)，函数依赖 A→B、A→C。该分解是否无损？为什么？","a":"① 无损。判据：两子模式的公共属性是 A，若 A 是 R1（或 R2）的键，则分解无损。\n② 验证：A+ = A,B,C（由 A→B、A→C 推得），A 在 R1 中是键，所以满足判据。\n③ 直观理解：连接时按 A 匹配，A 能唯一确定 R1 中的行，不会出现多对多错配导致的伪元组。\n④ 该分解同时保持了函数依赖 A→B、A→C。","kp":"范式","oi":11,"lv":1,"star":0},
+    {"q":"关系模式 R(Sno,Sname,Sdept,Mname)，函数依赖 Sno→Sname、Sno→Sdept、Sdept→Mname。判断范式并分解到 3NF。","a":"① 候选键：Sno（Sno+ = Sno,Sname,Sdept,Mname）。\n② 判定：Sno 单属性，无部分依赖 → 2NF；但 Sno→Sdept→Mname 中 Sdept 不是超键，存在传递依赖 → 不是 3NF。最高 2NF。\n③ 分解：R1(Sno,Sname,Sdept)、R2(Sdept,Mname)。\n④ 检查：两表公共属性 Sdept 是 R2 的键，无损连接；原三个依赖都保留，保持函数依赖。","kp":"范式","oi":3,"lv":2,"star":0},
+    {"q":"某创新创业中心要记录活动报名：活动有活动号、标题、报名截止、结束时间；成员有学号、姓名、部门；一人可报多个活动，一个活动可多人报，需要记录报名时间和状态。请设计表结构并说明约束。","a":"① 活动表 Activity(Aid,Title,Deadline,EndTime)，主键 Aid；Deadline 与 EndTime 非空，用于到期自动收起。\n② 成员表 Member(Sno,Sname,Dept)，主键 Sno。\n③ 报名表 Signup(Aid,Sno,SignTime,Status)，主键 (Aid,Sno)，外码 Aid→Activity(Aid)、Sno→Member(Sno)。\n④ 约束要点：主键(Aid,Sno)保证同一人同一活动只报一次；Status 用枚举或 CHECK 限制为待审/通过/拒绝；外码保证报名的人必须是库内成员、活动必须存在。\n⑤ 若部门要单独管理，可把 Dept 抽成 Dept(Did,Dname)，Member 存 Did 外码。","kp":"设计","oi":12,"lv":2,"star":0}
+  ]
+},
+  shortStems: []
+};
+const KEY = 'db_state_v2';
+let S = JSON.parse(localStorage.getItem(KEY) || '{}');
+S.choice = S.choice || {}; S.judge = S.judge || {}; S.wrong = S.wrong || [];
+const save = () => localStorage.setItem(KEY, JSON.stringify(S));
+const $ = s => document.querySelector(s);
+const main = $('#main');
+const TOTAL = D.q.choice.length + D.q.judge.length;
+const bm = s => (s||'').replace(/_+/g,'<span class="bm">＿＿</span>');
+// 原题号 -> 题目对象（题库精简重排后，错题/进度仍按原题号寻址）
+const IDX = { c: {}, j: {} };
+D.q.choice.forEach(x => { IDX.c[x.oi] = x; });
+D.q.judge.forEach(x => { IDX.j[x.oi] = x; });
+
+const KPC = {'概述':0,'SQL':1,'编程':2,'关系理论':3,'安全性':4,'事务':5,'恢复':6,'ER':7,'范式':8,'设计':9};
+const chOf = kp => (kp in KPC) ? KPC[kp] : 0;
+
+// 错项辨析补充表：只给容易踩坑的题写，其余题不显示「错项辨析」以免出现套话
+const DISTC = {
+  14:{A:'外模式/模式映像是逻辑独立性的保障，方向反了。',C:'外模式是被保护的对象，不是映像。',D:'内模式是物理存储结构，不参与独立性保障。'},
+  15:{B:'模式/内模式映像保障的是物理独立性，方向反了。'},
+  16:{D:'要保住外模式，改的必须是外模式与模式之间那条映像。'},
+  17:{A:'外模式是用户看到的数据视图，不是物理存储方式。',B:'模式是全体数据的逻辑结构，不是某个用户看到的视图。',D:'全局逻辑结构对应模式，不是内模式。'},
+  24:{A:'漏了 Sdept 限定，算出来是全校平均年龄。',B:'聚合函数不能把整条 SELECT 套在括号里当参数。',C:'比较方向反了：要学生年龄大于平均年龄。'},
+  25:{A:'保留左表全部行的是 LEFT JOIN，不是内连接。',B:'保留右表全部行的是 RIGHT JOIN。',C:'两表所有行的组合是笛卡尔积或全外连接。'},
+  30:{A:'FROM 最先执行，用来确定数据来源。',C:'WHERE 在 FROM 之后执行。',D:'ORDER BY 最后执行。'},
+  31:{A:'右表条件写进 WHERE，会把补 NULL 的行筛掉。',C:'LEFT 只保左表，不会保右表全部行。',D:'语法完全合法，只是结果出乎意料。'},
+  32:{A:'NULL 参与比较结果是未知，不会正常返回行。',C:'不报错，只是静默返回空集，更容易踩坑。',D:'SQL 不会自动忽略 NULL 去比较。'},
+  34:{A:'DELETE 只删数据、保留表结构。',B:'TRUNCATE 只清数据，同样保留表结构。',D:'那是删一列，不是删整表。'},
+  35:{C:'WITH CHECK OPTION 只限制能写入哪些行，不等于允许更新。',A:'含聚合、DISTINCT、GROUP BY 的视图是只读的。'},
+  43:{D:'连接是导出运算，可以由五种基本运算组合得到。'},
+  44:{A:'SELECT 列表对应投影 π。',C:'JOIN 对应连接 ⋈。'},
+  45:{B:'WHERE 对应选择 σ。',C:'GROUP BY 是分组，不对应投影。'},
+  47:{B:'那是参照完整性，管的是外码。',D:'只要求主键非空唯一，不必所有列都非空。'},
+  49:{A:'先投影会丢列，σ 的条件就用不了了。',C:'不先筛行会产生大量无用元组，效率与结果都不对。',D:'顺序不同结果可能不同。'},
+  60:{A:'读未提交是最低级，连脏读都防不住。'},
+  61:{A:'级别提高是正确性上升，不是下降。',C:'隔离级别与存储空间没有关系。'},
+  64:{A:'脏读是读到别人未提交的数据。',B:'不可重复读是同一事务两次读同一数据结果不同。',D:'幻读是行数多出或减少。'},
+  66:{A:'先写数据库，故障时日志可能缺记录，反而恢复不了。',C:'不记日志就无法撤销或重做，什么故障都恢复不了。'},
+  68:{B:'REDO 用于已提交事务，撤销要用 UNDO。',C:'装入后备副本是介质故障的做法。'},
+  70:{A:'同一磁盘损坏时副本和日志一起丢，恰恰最不安全。'},
+  71:{C:'菱形表示的是联系。'},
+  72:{A:'并入任一端都会让一格放多个值，违反 1NF。',C:'只在一端加外码是 1:n 的做法，表达不了 m:n。'},
+  73:{B:'独立成表是 m:n 的处理方式。',C:'1 端加外码无法表达一对多，会一格多值。'},
+  74:{B:'「没有属性」不是弱实体的特征，联系也可以没有属性。',C:'弱实体的主键恰恰不是全局唯一的。'},
+  78:{A:'消除部分依赖是 2NF 的任务。',C:'多值依赖是 4NF 才管的。'},
+  80:{A:'3NF 还允许主属性对候选键存在传递依赖，所以 3NF 不等于 BCNF。'},
+  81:{B:'枚举组合不是标准解法，属性闭包才是。'},
+  83:{B:'不保持函数依赖，原来的约束就丢了，分解失去意义。'},
+  84:{A:'1NF 只要求分量不可再分，是最低门槛。',C:'单属性键也可能不满足 BCNF。'},
+  85:{B:'概念结构设计排在需求分析之后。',C:'逻辑结构设计要先把 E-R 图做出来，不可能是第一步。'},
+  88:{A:'说反了：重组不动逻辑结构，只调整物理存储。',B:'两者不是同一件事，重构要改模式。'}
+};
+Object.keys(DISTC).forEach(k=>{ const x = IDX.c[+k]; if(x) x.dist = DISTC[k]; });
+function relPoints(kp){ return D.chapters[chOf(kp)].points.slice(0,3); }
+function kpLink(kp){
+  const c = D.chapters[chOf(kp)];
+  return `<div class="basis"><span class="lab">关联考点</span><ul class="ds">${relPoints(kp).map(p=>`<li>${p}</li>`).join('')}</ul></div>`;
+}
+function distNote(text, kp){
+  const pts = D.chapters[chOf(kp)].points;
+  for(const p of pts){
+    const head = p.split(/[：:、（）()]/)[0];
+    if(head && head.length>=3 && text.includes(head.slice(0,3))) return p;
+  }
+  return '干扰项，与本题所考概念不符。';
+}
+function toast(t){const el=$('#toast');el.textContent=t;el.classList.add('on');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('on'),1200);}
+function addWrong(id){ if(!S.wrong.includes(id)){S.wrong.push(id);} }
+function delWrong(id){ S.wrong = S.wrong.filter(x=>x!==id); }
+function refresh(){
+  const done = Object.keys(S.choice).length + Object.keys(S.judge).length;
+  $('#pbar').style.width = Math.min(100, done/TOTAL*100) + '%';
+  $('#ptxt').textContent = `客观题 ${done} / ${TOTAL}`;
+  $('#wtxt').textContent = `错题 ${S.wrong.length}`;
+  save();
+}
+function renderSidebar(kp){
+  const ci = chOf(kp), c = D.chapters[ci];
+  let h = `<div class="card kcur"><div class="sub">当前考点</div><h3>${c.title}</h3><div class="sub">考：${c.scope}</div>
+    <ul class="pts">${c.points.map(p=>`<li>${p}</li>`).join('')}</ul></div>`;
+  h += `<div class="card"><h3>章节速览</h3>` + D.chapters.map((cc,i)=>
+    `<details ${i===ci?'open':''}><summary>${cc.title}</summary><ul class="pts">${cc.points.map(p=>`<li>${p}</li>`).join('')}</ul></details>`
+  ).join('') + `</div>`;
+  $('#kpbar').innerHTML = h;
+}
+function closeDrawer(){ document.body.classList.remove('drawer'); }
+$('#bkp').onclick = ()=>{ document.body.classList.toggle('drawer'); };
+$('#mask').onclick = closeDrawer;
+
+function renderMap(){
+  const n = k => D.q[k].length;
+  const st = ['choice','judge','short','sql','app'].reduce((s,k)=>s+D.q[k].filter(x=>x.star).length,0);
+  const all = n('choice')+n('judge')+n('short')+n('sql')+n('app');
+  let h = `<div class="card"><h3>这一版怎么用</h3>
+    <div class="sub">题库已按考点合并精简：单选 ${n('choice')} · 判断 ${n('judge')} · 简答 ${n('short')} · SQL ${n('sql')} · 综合 ${n('app')}，共 ${all} 题，其中 ★ 重点 ${st} 题。</div>
+    <ul class="pts">
+      <li><span class="lv l1">必会</span> 考前必须拿下的原文结论和模板，选择/判断里错一半以上的都是这一类。</li>
+      <li><span class="lv l2">掌握</span> 会做就行：同一考点的变式题，能推出来即可，不必逐字背。</li>
+      <li><span class="lv l3">了解</span> 冷门细节（配置文件名、LIMIT 偏移、冷门定义），考前有余力再看。</li>
+    </ul>
+    <div class="mini">刷题顺序建议：★重点 → 单选/判断只刷必会 → 错题本清零 → 简答/SQL/综合各写一遍再对照答案。</div></div>`;
+  h += `<div class="card"><h3>各章分值地图</h3><table><tr><th>章</th><th>内容</th><th>分值</th><th>策略</th></tr>`;
+  D.score.forEach(r=>{ h += `<tr><td><span>${r[0]}</span></td><td><span>${r[1]}</span></td><td><b>${r[2]}</b></td><td class="sub"><span>${r[3]}</span></td></tr>`; });
+  h += `</table><div class="mini">合计 100 分：单选约 20 + 判断约 10 + 简答约 25 + SQL 约 25 + 综合应用约 20</div></div>`;
+  D.chapters.forEach((c,i)=>{
+    h += `<div class="card"><h3>${c.title}</h3>`;
+    if(c.scope) h += `<div class="sub">考：${c.scope}</div>`;
+    h += `<ul class="pts">` + c.points.map(p=>`<li>${p}</li>`).join('') + `</ul></div>`;
+  });
+  h += `<div class="card"><h3>进度备份</h3>
+    <div class="sub">进度存在本机浏览器；换设备或清缓存前先复制备份码留底。</div>
+    <div class="row"><button class="btn ghost" id="bexp">复制备份码</button><button class="btn ghost" id="bimp">粘贴恢复</button></div></div>`;
+  if(D.strategy.length){
+    h += `<div class="card"><h3>复习策略</h3><ul class="pts">` + D.strategy.map(p=>`<li>${p}</li>`).join('') + `</ul></div>`;
+  }
+  main.innerHTML = h;
+  renderSidebar('概述');
+  const be = $('#bexp');
+  if(be) be.onclick = exportState;
+  const bi = $('#bimp');
+  if(bi) bi.onclick = importState;
+}
+
+/* ===== 分层与分组：必会 / 掌握 / 了解 + 同考点合并 + 重点前置 ===== */
+let FILT = 0;                        // 0 全部 1 必会 2 掌握 3 了解
+const LVN = {1:'必会',2:'掌握',3:'了解'};
+const FOLDLAB = {short:['简答','看答案要点'], sql:['SQL','看参考语句'], app:['应用','看解题过程']};
+const lvTag = x => `<span class="lv l${x.lv||2}">${LVN[x.lv]||'掌握'}</span>`;
+const starTag = x => x.star ? '<span class="st">★</span>' : '';
+const grpTitle = kp => D.chapters[chOf(kp)].title.replace(/（[^）]*）/,'').replace(/\(.*?\)/,'');
+function kpCount(arr,kp){ let n=0; arr.forEach(x=>{ if(x.kp===kp) n++; }); return n; }
+function lvCount(arr){ const c={1:0,2:0,3:0}; arr.forEach(x=>{ c[x.lv]=(c[x.lv]||0)+1; }); return c; }
+function headBar(arr,label){
+  const c = lvCount(arr), n = arr.length, st = arr.filter(x=>x.star).length;
+  return `<div class="card"><h3>${label} · ${n} 题</h3>
+    <div class="sub">必会 ${c[1]} · 掌握 ${c[2]} · 了解 ${c[3]}（★重点 ${st} 题）。同考点已合并，必会题排在前面。</div>
+    <div class="chips">
+      <button data-f="0" class="${FILT===0?'on':''}">全部 ${n}</button>
+      <button data-f="1" class="${FILT===1?'on':''}">必会 ${c[1]}</button>
+      <button data-f="2" class="${FILT===2?'on':''}">掌握 ${c[2]}</button>
+      <button data-f="3" class="${FILT===3?'on':''}">了解 ${c[3]}</button>
+    </div></div>`;
+}
+function applyFilt(){ main.querySelectorAll('.q').forEach(q=>{ q.classList.toggle('hide', FILT!==0 && +q.dataset.lv!==FILT); }); }
+function bindChips(){
+  main.querySelectorAll('.chips button').forEach(b=>{
+    b.onclick = ()=>{ FILT = +b.dataset.f; applyFilt(); b.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b)); };
+  });
+  applyFilt();
+}
+function grpBar(kp,arr){ return `<div class="grpbar">${grpTitle(kp)} · ${kpCount(arr,kp)} 题</div>`; }
+
+function qChoiceHTML(q,no,total){
+  const id='c'+q.oi, picked=S.choice[id];
+  let h = `<div class="q" data-lv="${q.lv}" id="${id}"><div class="n">单选 ${no} / ${total} ${starTag(q)}${lvTag(q)} <span class="kp">${q.kp}</span></div><div class="stem">${bm(q.q)}</div>`;
+  q.o.forEach((o,oi)=>{
+    const k = 'ABCD'[oi];
+    let cls = 'opt';
+    if(picked){ if(k===q.a) cls+=' ok'; else if(k===picked) cls+=' no'; }
+    h += `<div class="${cls}" data-q="${id}" data-oi="${q.oi}" data-k="${k}"><span class="k">${k}</span><span>${o}</span></div>`;
+  });
+  if(picked) h += choiceExpl(q);
+  return h + `</div>`;
+}
+function qJudgeHTML(q,no,total){
+  const id='j'+q.oi, picked=S.judge[id];
+  let h = `<div class="q" data-lv="${q.lv}" id="${id}"><div class="n">判断 ${no} / ${total} ${starTag(q)}${lvTag(q)} <span class="kp">${q.kp}</span></div><div class="stem">${bm(q.q)}</div><div class="row">`;
+  ['T','F'].forEach(k=>{
+    let cls='btn j';
+    if(picked){ if((k==='T')===q.a) cls+=' ok'; else if(picked===k) cls+=' no'; }
+    h += `<button class="${cls}" data-q="${id}" data-oi="${q.oi}" data-k="${k}">${k==='T'?'√ 正确':'× 错误'}</button>`;
+  });
+  h += `</div>`;
+  if(picked) h += judgeExpl(q);
+  return h + `</div>`;
+}
+function qFoldHTML(q,kind,no,total){
+  const lb = FOLDLAB[kind];
+  return `<div class="q" data-lv="${q.lv}"><div class="n">${lb[0]} ${no} / ${total} ${starTag(q)}${lvTag(q)} <span class="kp">${q.kp}</span></div><div class="stem">${bm(q.q)}</div>
+    <details class="fold"><summary>${lb[1]}</summary><div class="ansbox"><div class="ans">${q.a}</div>${kpLink(q.kp)}</div></details></div>`;
+}
+function listHTML(arr,kind){
+  const total = arr.length;
+  let h='', lastKp='';
+  arr.forEach((q,i)=>{
+    if(q.kp!==lastKp){ h += grpBar(q.kp,arr); lastKp=q.kp; }
+    h += kind==='choice' ? qChoiceHTML(q,i+1,total) : kind==='judge' ? qJudgeHTML(q,i+1,total) : qFoldHTML(q,kind,i+1,total);
+  });
+  return h;
+}
+function bindChoice(){
+  main.querySelectorAll('.opt').forEach(el=>{
+    el.onclick = ()=>{
+      const id = el.dataset.q, oi = +el.dataset.oi, k = el.dataset.k;
+      if(S.choice[id]) return;
+      const x = IDX.c[oi]; if(!x) return;
+      S.choice[id] = k;
+      if(k !== x.a) addWrong(id); else delWrong(id);
+      const y = (document.getElementById(id)||{offsetTop:0}).offsetTop;
+      refresh(); R[cur]();
+      renderSidebar(x.kp);
+      window.scrollTo(0, Math.max(0, y - 70));
+    };
+  });
+}
+function bindJudge(){
+  main.querySelectorAll('.btn.j').forEach(b=>{
+    b.onclick = ()=>{
+      const id = b.dataset.q, oi = +b.dataset.oi, k = b.dataset.k;
+      if(S.judge[id]) return;
+      const x = IDX.j[oi]; if(!x) return;
+      S.judge[id] = k;
+      if((k==='T') !== x.a) addWrong(id); else delWrong(id);
+      const y = (document.getElementById(id)||{offsetTop:0}).offsetTop;
+      refresh(); R[cur]();
+      renderSidebar(x.kp);
+      window.scrollTo(0, Math.max(0, y - 70));
+    };
+  });
+}
+function renderChoice(){
+  main.innerHTML = headBar(D.q.choice,'单选') + listHTML(D.q.choice,'choice');
+  renderSidebar(D.q.choice[0].kp);
+  bindChips(); bindChoice();
+}
+function choiceExpl(x, i){
+  const ansText = x.o['ABCD'.indexOf(x.a)];
+  let h = `<div class="ansbox">`;
+  h += `<div class="al"><b>答案 ${x.a}</b> · ${ansText}</div>`;
+  if(x.e) h += `<div class="basis"><span class="lab">答案依据</span>${x.e}</div>`;
+  if(x.dist){
+    h += `<div class="basis"><span class="lab">错项辨析</span><ul class="ds">`;
+    x.o.forEach((o,oi)=>{
+      const k = 'ABCD'[oi]; if(k===x.a) return;
+      const note = x.dist[k]; if(!note) return;
+      h += `<li><b>${k}</b> ${o}<em>${note}</em></li>`;
+    });
+    h += `</ul></div>`;
+  }
+  h += kpLink(x.kp);
+  h += `</div>`;
+  return h;
+}
+
+function renderJudge(){
+  main.innerHTML = headBar(D.q.judge,'判断') + listHTML(D.q.judge,'judge');
+  renderSidebar(D.q.judge[0].kp);
+  bindChips(); bindJudge();
+}
+function judgeExpl(x){
+  const ver = x.a ? '√ 正确' : '× 错误';
+  let h = `<div class="ansbox"><div class="al"><b>答案 ${ver}</b></div>`;
+  const basis = x.e || (x.a ? '命题表述正确，属本章标准结论。' : '命题表述错误，正确说法见关联考点。');
+  h += `<div class="basis"><span class="lab">答案依据</span>${basis}</div>`;
+  h += kpLink(x.kp) + `</div>`;
+  return h;
+}
+
+function renderShort(){
+  main.innerHTML = headBar(D.q.short,'简答') + listHTML(D.q.short,'short');
+  renderSidebar(D.q.short[0].kp);
+  bindChips();
+}
+function renderSql(){
+  main.innerHTML = headBar(D.q.sql,'SQL 语句') + listHTML(D.q.sql,'sql');
+  renderSidebar(D.q.sql[0].kp);
+  bindChips();
+}
+function renderApp(){
+  main.innerHTML = headBar(D.q.app,'综合应用') + listHTML(D.q.app,'app');
+  renderSidebar(D.q.app[0].kp);
+  bindChips();
+}
+/* ===== 重点页：把所有 ★ 题前置，按 客观题 → 简答 → SQL → 综合 排列 ===== */
+function renderStar(){
+  const C = D.q.choice.filter(x=>x.star), J = D.q.judge.filter(x=>x.star);
+  const SH = D.q.short.filter(x=>x.star), SQ = D.q.sql.filter(x=>x.star), AP = D.q.app.filter(x=>x.star);
+  const n = C.length + J.length + SH.length + SQ.length + AP.length;
+  let h = `<div class="card"><h3>★ 重点 ${n} 题</h3>
+    <div class="sub">第一遍只刷这一页：客观题点选即判分，答错自动进错题本；简答 / SQL / 综合先动笔，再点开对照。这一页通了，其余分区就是把剩下不会的点补上。</div>
+    <div class="mini">单选 ${C.length} · 判断 ${J.length} · 简答 ${SH.length} · SQL ${SQ.length} · 综合 ${AP.length}</div></div>`;
+  if(C.length){ h += `<div class="grpbar">客观题 · 单选 ${C.length} 题</div>` + C.map((q,i)=>qChoiceHTML(q,i+1,C.length)).join(''); }
+  if(J.length){ h += `<div class="grpbar">客观题 · 判断 ${J.length} 题</div>` + J.map((q,i)=>qJudgeHTML(q,i+1,J.length)).join(''); }
+  if(SH.length){ h += `<div class="grpbar">简答 ${SH.length} 题</div>` + SH.map((q,i)=>qFoldHTML(q,'short',i+1,SH.length)).join(''); }
+  if(SQ.length){ h += `<div class="grpbar">SQL ${SQ.length} 题</div>` + SQ.map((q,i)=>qFoldHTML(q,'sql',i+1,SQ.length)).join(''); }
+  if(AP.length){ h += `<div class="grpbar">综合 ${AP.length} 题</div>` + AP.map((q,i)=>qFoldHTML(q,'app',i+1,AP.length)).join(''); }
+  main.innerHTML = h;
+  renderSidebar('概述');
+  bindChoice(); bindJudge();
+}
+
+function renderWrong(){
+  if(!S.wrong.length){ main.innerHTML = `<div class="empty">还没有错题 👍<br>去刷题吧</div>`; renderSidebar('概述'); return; }
+  let h = `<div class="card"><h3>错题本 ${S.wrong.length} 题</h3>
+    <div class="sub">点「移出」表示这题你已经会了</div>
+    <div class="row"><button class="btn" id="expbtn">复制错题清单，发给豆包讲解</button></div></div>`;
+  let firstKp = '概述';
+  S.wrong.forEach(id=>{
+    const i = +id.slice(1), type = id[0];
+    const x = (IDX[type]||{})[i]; if(!x) return;
+    let q='', a='', e='', kp='';
+    if(type==='c'){ q=x.q; a='答案 '+x.a+'　'+x.o['ABCD'.indexOf(x.a)]; e=x.e; kp=x.kp; }
+    if(type==='j'){ q=x.q; a='答案 '+(x.a?'√ 正确':'× 错误'); e=x.e; kp=x.kp; }
+    firstKp = kp || firstKp;
+    h += `<div class="q"><div class="n">${type==='c'?'单选':'判断'} ${i+1} <span class="kp">${kp}</span></div>
+      <div class="stem">${bm(q)}</div><div class="ans"><b>${a}</b>${e?'　'+e:''}</div>${kpLink(kp)}
+      <div class="row"><button class="btn ghost" data-del="${id}">移出错题</button></div></div>`;
+  });
+  main.innerHTML = h;
+  renderSidebar(firstKp);
+  main.querySelectorAll('[data-del]').forEach(b=>{
+    b.onclick = ()=>{ delWrong(b.dataset.del); refresh(); renderWrong(); };
+  });
+  const eb = $('#expbtn');
+  if(eb) eb.onclick = async ()=>{
+    const lines = [`数据库原理与设计 错题清单（${S.wrong.length} 题）`];
+    S.wrong.forEach((id,k)=>{
+      const i = +id.slice(1), type = id[0];
+      const x = (IDX[type]||{})[i]; if(!x) return;
+      let tn='', q='', mine='', right='';
+      if(type==='c'){ tn='单选 '+(i+1); q=x.q;
+        mine=(S.choice[id]||'未答'); right=x.a+' '+x.o['ABCD'.indexOf(x.a)]; }
+      if(type==='j'){ tn='判断 '+(i+1); q=x.q;
+        mine=S.judge[id]? (S.judge[id]==='T'?'√':'×') : '未答'; right=x.a?'√':'×'; }
+      lines.push(`${k+1}. [${tn}] ${q}\n   我选：${mine}\n   正确：${right}`);
+    });
+    const txt = lines.join('\n');
+    try{ await navigator.clipboard.writeText(txt); eb.textContent='已复制 ✓ 去粘给豆包'; }
+    catch(e){
+      const ta=document.createElement('textarea'); ta.value=txt; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
+      eb.textContent='已复制 ✓ 去粘给豆包';
+    }
+  };
+}
+
+let cur = 'map', modalCb = null;
+async function copyText(t){ try{ await navigator.clipboard.writeText(t); }catch(e){ const ta=document.createElement('textarea'); ta.value=t; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); } }
+function exportState(){ const code = btoa(unescape(encodeURIComponent(JSON.stringify(S)))); copyText(code); toast('备份码已复制，发到备忘录即可'); }
+function importState(){ openModal('粘贴备份码恢复', v=>{ try{ const obj = JSON.parse(decodeURIComponent(escape(atob(v.trim())))); S.choice = obj.choice||{}; S.judge = obj.judge||{}; S.wrong = obj.wrong||[]; save(); refresh(); R[cur](); toast('进度已恢复 ✓'); }catch(e){ toast('备份码无效，检查后重试'); } }); }
+function openModal(title, cb){ $('#mtitle').textContent = title; $('#mtext').value=''; modalCb = cb; $('#modal').classList.add('on'); }
+$('#mcancel').onclick = ()=>$('#modal').classList.remove('on');
+$('#mok').onclick = ()=>{ const v=$('#mtext').value; $('#modal').classList.remove('on'); modalCb && modalCb(v); };
+
+const R = {map:renderMap, star:renderStar, choice:renderChoice, judge:renderJudge, short:renderShort, sql:renderSql, app:renderApp, wrong:renderWrong};
+function go(t){
+  cur = t; FILT = 0;
+  closeDrawer();
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on', b.dataset.t===t));
+  window.scrollTo(0,0);
+  R[t]();
+}
+document.querySelectorAll('nav button').forEach(b=> b.onclick = ()=>go(b.dataset.t));
+refresh();
+go('map');
+</script>
+
+<script id="cxcy-share-sync">
+/* ===== 云同步（共享码）—— 手机/电脑填同一个码即自动同步，不用导备份码 ===== */
+(function(){
+  var KEY = "db_state_v2";
+  var DEFAULT_CODE = "db-kao";
+  var PAGE_TITLE = "数据库期末复习";
+  var CODE_STORE = 'cxcy_sync_code_' + KEY;
+  var TS_STORE = 'cxcy_sync_ts_' + KEY;
+  var API = '/api/study/share/';
+  var code = localStorage.getItem(CODE_STORE) || '';
+  var last = localStorage.getItem(KEY) || '';
+  var btn = null, tip = '';
+
+  function paint(){
+    if(!btn) return;
+    btn.textContent = code ? ('☁ ' + code + (tip ? ' · ' + tip : '')) : '☁ 开启云同步';
+  }
+  function setTip(t){ tip = t; paint(); }
+
+  function pull(reloadIfNew){
+    if(!code) return;
+    fetch(API + encodeURIComponent(code), {cache:'no-store'})
+      .then(function(r){ return r.json(); })
+      .then(function(j){
+        var d = j && j.data;
+        var remote = d && d.stateText;
+        var local = localStorage.getItem(KEY) || '';
+        if(remote && remote !== local){
+          var rt = d.updateTime ? new Date(String(d.updateTime).replace(' ','T')).getTime() : 0;
+          var lt = Number(localStorage.getItem(TS_STORE) || 0);
+          if(!local || rt > lt){ applyRemote(remote); return; }
+          push(); setTip('已上传本地'); return;
+        }
+        if(!remote && local){ push(); return; }
+        setTip(remote ? '最新' : '待上传');
+      })
+      .catch(function(){ setTip('拉取失败'); });
+  }
+  function applyRemote(remote){
+    releaseGuard();
+    localStorage.setItem(KEY, remote);
+    localStorage.setItem(TS_STORE, String(Date.now()));
+    setTip('已同步');
+    setTimeout(function(){ location.reload(); }, 120);
+  }
+  function releaseGuard(){ try{ sessionStorage.setItem('cxcy_syncing_'+KEY,'1'); }catch(e){} }
+  function push(){
+    if(!code) return;
+    var cur = localStorage.getItem(KEY) || '';
+    fetch(API + encodeURIComponent(code), {
+      method:'PUT',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({stateText: cur})
+    }).then(function(){
+      setTip(new Date().toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'}));
+    }).catch(function(){ setTip('推送失败'); });
+  }
+  function askCode(){
+    var v = prompt('输入同步码（手机和电脑填同一个，2~32 位字母数字）：', code || DEFAULT_CODE);
+    if(v === null) return;
+    v = v.trim();
+    if(!v) return;
+    if(!/^[A-Za-z0-9_-]{2,32}$/.test(v)){ alert('同步码只能是 2~32 位字母、数字、下划线或短横'); return; }
+    code = v;
+    localStorage.setItem(CODE_STORE, code);
+    setTip('同步中');
+    paint();
+    pull(true);
+  }
+
+  function mount(){
+    btn = document.createElement('button');
+    btn.style.cssText = 'position:fixed;right:14px;bottom:' + (document.querySelector('nav') ? '76px' : '16px') +
+      ';z-index:9999;border:0;border-radius:22px;padding:10px 15px;font:13px/1 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;' +
+      'background:rgba(17,24,39,.88);color:#fff;box-shadow:0 6px 18px rgba(0,0,0,.22);cursor:pointer';
+    btn.title = PAGE_TITLE + ' 云同步';
+    document.body.appendChild(btn);
+    paint();
+    btn.onclick = function(){
+      if(!code){ askCode(); return; }
+      if(confirm('当前同步码：' + code + '\n\n确定 = 立即拉取服务器最新进度\n取消 = 换一个同步码')){
+        setTip('同步中'); pull(true);
+      } else {
+        askCode();
+      }
+    };
+  }
+
+  window.addEventListener('load', function(){
+    mount();
+    if(code) pull(true);
+    // 检测本地进度变化后自动推送（页面本身不用改一行代码）
+    setInterval(function(){
+      var cur = localStorage.getItem(KEY) || '';
+      if(cur !== last){ last = cur; localStorage.setItem(TS_STORE, String(Date.now())); push(); }
+    }, 900);
+    // 首次开启走 load 里的 pull，由时间戳决定推/拉，避免覆盖服务器
+  });
+})();
+</script>
+</body>
+</html>
