@@ -3,12 +3,12 @@
 > **时间** 2026.12（大二上期末）· **当时水平** 给自己和同学做复习工具，纯静态页 · **现在回看** 题库硬编码在 HTML 里，应该抽成 JSON + 渲染层；判分逻辑重复了三份
 
 
-> 三门专业课的期末复习页：按考点分层、答完即看讲解、进度存在本地浏览器里。纯静态，无后端。
+> 四门专业课的期末复习页：按考点分层、答完即看讲解、进度存在本地浏览器里。纯静态，无后端。
 
 [![Static](https://img.shields.io/badge/static-HTML%20only-brightgreen)](#)
 [![License](https://img.shields.io/badge/License-MIT-blue)](LICENSE)
 
-**在线使用**：开启 GitHub Pages 后访问 `https://18179345965.github.io/exam-review/`
+**在线使用**：https://wangjunyu-dev.github.io/exam-review/ （无需登录，手机电脑都能开）
 
 ## 为什么自己写刷题页
 
@@ -21,6 +21,7 @@
 | 页面 | 课程 | 特点 |
 |---|---|---|
 | [计组期末冲刺](quiz/co-sprint.html) | 计算机组成原理 | 精简强化版，按必会 / 掌握分层，考前两小时能用 |
+| [模电数电期末冲刺](quiz/mndl-sprint.html) | 模拟与数字电路导论 | 照老师复习资料的卷面题型倒推：单选 / 填空 / 简答 / 计算 / 设计五个分区 + 卷面结构页 |
 | [数据库期末冲刺](quiz/db-review.html) | 数据库原理与设计 | 考点分组 + 必会 / 掌握 / 易错标注 |
 | [Java 期末冲刺](quiz/java-review.html) | Java 程序设计 | 全考点覆盖，每题可即时查讲解与易错点 |
 
@@ -48,6 +49,7 @@ exam-review/
 ├─ index.html          导航页
 └─ quiz/
    ├─ co-sprint.html   计组
+   ├─ mndl-sprint.html 模电数电
    ├─ db-review.html   数据库
    └─ java-review.html Java
 ```
