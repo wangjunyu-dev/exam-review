@@ -319,7 +319,7 @@ const D = {
     {"q":"建选课表 SC：Sno、Cno 组合主键，Grade 限定 0~100，并对 Sno、Cno 各建外码。","a":"CREATE TABLE SC (\n  Sno   CHAR(9),\n  Cno   CHAR(4),\n  Grade DECIMAL(5,1) CHECK (Grade BETWEEN 0 AND 100),\n  PRIMARY KEY (Sno, Cno),\n  FOREIGN KEY (Sno) REFERENCES Student(Sno),\n  FOREIGN KEY (Cno) REFERENCES Course(Cno)\n);\n要点：组合主键必须写在表级；外码用 FOREIGN KEY (列) REFERENCES 父表(父列)，父列必须是父表主键。","kp":"SQL","oi":1,"lv":1,"star":0},
     {"q":"借阅表 Borrow 已有 BID 列，补一个指向 Book(BID) 的外码约束，命名为 FK_BID。","a":"ALTER TABLE Borrow\n  ADD CONSTRAINT FK_BID FOREIGN KEY (BID) REFERENCES Book(BID);\n改结构用 ALTER TABLE，加约束用 ADD CONSTRAINT 约束名，写约束名是为了以后能 DROP CONSTRAINT 精确删除。","kp":"SQL","oi":3,"lv":1,"star":0},
     {"q":"查年龄大于全体学生平均年龄的学生姓名。","a":"SELECT Sname FROM Student\nWHERE Sage > (SELECT AVG(Sage) FROM Student);\n要点：子查询返回单值（标量子查询），可以直接用 > 比较；若写成 > AVG(SELECT...) 就是语法错误。","kp":"SQL","oi":10,"lv":1,"star":0},
-    {"q":"向 Student 插入一行：Sno '2025001'、Sname '王俊宇'、Sage 19、Sdept '软件工程'。","a":"INSERT INTO Student (Sno, Sname, Sage, Sdept)\nVALUES ('2025001', '王俊宇', 19, '软件工程');\n要点：列名与值的个数、顺序必须一一对应；字符串和日期要加单引号，数字不加。","kp":"SQL","oi":13,"lv":1,"star":0},
+    {"q":"向 Student 插入一行：Sno '2025001'、Sname '示例同学'、Sage 19、Sdept '软件工程'。","a":"INSERT INTO Student (Sno, Sname, Sage, Sdept)\nVALUES ('2025001', '示例同学', 19, '软件工程');\n要点：列名与值的个数、顺序必须一一对应；字符串和日期要加单引号，数字不加。","kp":"SQL","oi":13,"lv":1,"star":0},
     {"q":"把计算机系中成绩低于 60 分的选课记录各加 5 分。","a":"UPDATE SC\nSET Grade = Grade + 5\nWHERE Grade < 60\n  AND Sno IN (SELECT Sno FROM Student WHERE Sdept = '计算机系');\n要点：SET 后面写「列 = 新值」，条件在 WHERE；子查询用来定位符合条件的学生。","kp":"SQL","oi":14,"lv":1,"star":0},
     {"q":"查没有任何学生选修的课程名称。","a":"SELECT C.Cname\nFROM Course C\nLEFT JOIN SC ON C.Cno = SC.Cno\nWHERE SC.Sno IS NULL;\n等价写法：SELECT Cname FROM Course WHERE NOT EXISTS (SELECT 1 FROM SC WHERE SC.Cno = Course.Cno);\n要点：左连接后右表为 NULL 的行，就是右表中没匹配上的左表行。","kp":"SQL","oi":9,"lv":2,"star":0},
     {"q":"删除没有任何选课记录的学生。","a":"DELETE FROM Student\nWHERE Sno NOT IN (SELECT Sno FROM SC);\n更稳的写法：DELETE FROM Student S WHERE NOT EXISTS (SELECT 1 FROM SC WHERE SC.Sno = S.Sno);\n要点：DELETE 只写表名不写列名；有外码约束时，先删子表记录再删父表记录才不报错。","kp":"SQL","oi":15,"lv":2,"star":0},
@@ -701,3 +701,4 @@ go('map');
 </script>
 </body>
 </html>
+
